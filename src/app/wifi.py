@@ -1,0 +1,151 @@
+# WiFi station / access-point management for the Opta's CYW43 radio.
+# Without a `network` module (emulator) everything is simulated.
+from .compat import asyncio, ticks_ms, ticks_diff
+
+try:
+    import network
+
+    REAL = True
+except ImportError:
+    REAL = False
+
+AP_IP = "192.168.4.1"
+
+
+def _ip(iface):
+    try:
+        return iface.ifconfig()[0]
+    except Exception:
+        try:
+            return iface.ipconfig("addr4")[0]
+        except Exception:
+            return "0.0.0.0"
+
+
+class WiFi:
+    def __init__(self, cfg, uid):
+        self.cfg = cfg
+        self.sim = not REAL
+        self.mode = "off"  # off | connecting | sta | portal
+        self.last_error = ""
+        self.scan_cache = []
+        self.ap_ssid = cfg["ap"]["ssid"] or ("Opta-" + uid[-4:].upper())
+        self.sta = self.ap = None
+        if REAL:
+            try:
+                network.hostname(cfg["hostname"])
+            except Exception:
+                pass
+            self.sta = network.WLAN(network.STA_IF)
+            self.ap = network.WLAN(network.AP_IF)
+
+    # ---- station ----------------------------------------------------
+    async def connect(self, ssid, password, timeout_s):
+        self.mode = "connecting"
+        self.last_error = ""
+        if self.sim:
+            await asyncio.sleep(0.2)
+            if ssid.startswith("bad"):  # lets tests exercise the failure path
+                self.last_error = "Could not join '%s'" % ssid
+                return False
+            self.mode = "sta"
+            return True
+        self.ap.active(False)
+        self.sta.active(True)
+        try:
+            self.sta.config(hostname=self.cfg["hostname"])
+        except Exception:
+            pass
+        self.sta.disconnect()
+        self.sta.connect(ssid, password)
+        t0 = ticks_ms()
+        while ticks_diff(ticks_ms(), t0) < timeout_s * 1000:
+            if self.sta.isconnected():
+                self.mode = "sta"
+                return True
+            st = self.sta.status()
+            if st in (-2, -3) or (isinstance(st, int) and st < 0 and st != -1):
+                break  # no AP found / wrong password: give up early
+            await asyncio.sleep(0.25)
+        self.sta.disconnect()
+        self.sta.active(False)
+        self.last_error = "Could not join '%s' (status %s)" % (ssid, self.sta.status())
+        return False
+
+    def sta_connected(self):
+        if self.sim:
+            return self.mode == "sta"
+        return self.sta.isconnected()
+
+    # ---- access point -----------------------------------------------
+    def scan(self):
+        """Scan for networks. Works best before the AP is started."""
+        if self.sim:
+            self.scan_cache = [
+                {"ssid": "SimNet", "rssi": -48, "secure": True, "channel": 6},
+                {"ssid": "Workshop", "rssi": -67, "secure": True, "channel": 1},
+                {"ssid": "Guest", "rssi": -80, "secure": False, "channel": 11},
+            ]
+            return self.scan_cache
+        self.sta.active(True)
+        seen = {}
+        try:
+            for ssid, _bssid, ch, rssi, sec, _hidden in self.sta.scan():
+                name = ssid.decode("utf-8", "ignore") if isinstance(ssid, bytes) else ssid
+                if not name:
+                    continue
+                if name not in seen or seen[name]["rssi"] < rssi:
+                    seen[name] = {"ssid": name, "rssi": rssi, "secure": sec != 0, "channel": ch}
+        except Exception as e:
+            print("wifi: scan failed:", e)
+        nets = sorted(seen.values(), key=lambda n: -n["rssi"])
+        if nets or not self.scan_cache:
+            self.scan_cache = nets
+        return self.scan_cache
+
+    def start_ap(self):
+        self.mode = "portal"
+        if self.sim:
+            return AP_IP
+        self.sta.disconnect()
+        pw = self.cfg["ap"]["password"]
+        if pw:
+            self.ap.config(ssid=self.ap_ssid, key=pw)
+        else:
+            self.ap.config(ssid=self.ap_ssid, security=0)
+        self.ap.active(True)
+        for _ in range(50):
+            if self.ap.active():
+                break
+        return _ip(self.ap) or AP_IP
+
+    def stop_ap(self):
+        if not self.sim:
+            self.ap.active(False)
+
+    # ---- info -------------------------------------------------------
+    def ip(self):
+        if self.sim:
+            return "127.0.0.1" if self.mode == "sta" else AP_IP
+        if self.mode == "portal":
+            return _ip(self.ap)
+        return _ip(self.sta)
+
+    def status(self):
+        st = {
+            "mode": self.mode,
+            "ip": self.ip(),
+            "hostname": self.cfg["hostname"],
+            "ssid": self.cfg["wifi"]["ssid"] if self.mode != "portal" else self.ap_ssid,
+            "rssi": None,
+            "last_error": self.last_error,
+        }
+        if self.mode == "sta":
+            if self.sim:
+                st["rssi"] = -48
+            else:
+                try:
+                    st["rssi"] = self.sta.status("rssi")
+                except Exception:
+                    pass
+        return st

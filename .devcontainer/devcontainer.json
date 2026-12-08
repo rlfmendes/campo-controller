@@ -1,35 +1,36 @@
-// For format details, see https://aka.ms/devcontainer.json. For config options, see the
-// README at: https://github.com/devcontainers/templates/tree/main/src/ubuntu
+// For format details, see https://aka.ms/devcontainer.json.
 {
-	"name": "Ubuntu",
-	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
+	"name": "Opta MicroPython",
 	"image": "mcr.microsoft.com/devcontainers/base:noble",
-	
+
+	// USB access to the Opta (flashing / deploying). Works on Linux hosts;
+	// Docker Desktop on macOS/Windows can't pass USB through — run
+	// `make deploy` / `make upgrade` on the host there instead.
 	"runArgs": [
 		"--privileged",
-		"--device=/dev/tty.usbmodem1101"
+		"--device=/dev",
+		"--device=/run/udev"
 	],
-	
-	"postCreateCommand": "curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh",
-	
+
+	// Installs arduino-cli, dfu-util, the Python test tools, and builds the
+	// MicroPython unix-port emulator at the version in MICROPYTHON_VERSION.
+	"postCreateCommand": "bash .devcontainer/setup.sh",
+
+	// Emulator ports: web UI / REST and OPC UA (see `make sim`).
+	"forwardPorts": [8080, 4840],
+
 	"customizations": {
 		"vscode": {
 			"extensions": [
-				"vscode-arduino.vscode-arduino-community"
-			]
+				"vscode-arduino.vscode-arduino-community",
+				"anthropic.claude-code",
+				"ms-python.python"
+			],
+			"settings": {
+				"python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+				"python.testing.pytestEnabled": true,
+				"python.testing.pytestArgs": ["tests"]
+			}
 		}
-	// Features to add to the dev container. More info: https://containers.dev/features.
-	// "features": {},
-
-	// Use 'forwardPorts' to make a list of ports inside the container available locally.
-	// "forwardPorts": [],
-
-	// Use 'postCreateCommand' to run commands after the container is created.
-	// "postCreateCommand": "uname -a",
-
-	// Configure tool-specific properties.
-	// "customizations": {},
-
-	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
-	// "remoteUser": "root"
+	}
 }
