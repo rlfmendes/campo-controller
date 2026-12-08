@@ -171,7 +171,10 @@ class Server:
             hdr += "%s: %s\r\n" % (k, v)
         await self._write(w, (hdr + "\r\n").encode())
         if res.body and not head_only:
-            await self._write(w, res.body)
+            # Chunked so large (frozen, in-flash) bodies aren't copied into RAM at once.
+            mv = memoryview(res.body)
+            for i in range(0, len(mv), 2048):
+                await self._write(w, mv[i : i + 2048])
 
     async def _send_file(self, w, f, head_only):
         import os

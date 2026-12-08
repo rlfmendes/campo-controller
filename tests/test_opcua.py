@@ -108,3 +108,14 @@ def test_username_auth(device_factory):
             assert await c.get_node("ns=1;s=Relay1").read_value() is False
 
     run(go())
+
+
+def test_endpoint_url_follows_client(device):
+    """Behind port forwarding the client's own address must come back."""
+    url = device.opcua_url.replace("127.0.0.1", "localhost")
+
+    async def go():
+        eps = await Client(url).connect_and_get_server_endpoints()
+        assert eps[0].EndpointUrl == url
+
+    run(go())

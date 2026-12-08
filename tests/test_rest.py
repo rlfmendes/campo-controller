@@ -72,4 +72,6 @@ def test_pages_and_cors(device):
     assert b"Connect your Opta" in body
     st, hdrs, body = device.request("OPTIONS", "/api/outputs/1", raw=True)
     assert st == 204 and "PUT" in hdrs["Access-Control-Allow-Methods"]
-    assert device.get("/favicon.ico", raw=True)[1]["Content-Type"] == "image/svg+xml"
+    assert device.get("/favicon.ico", raw=True)[1]["Content-Type"] == "image/png"
+    assert device.get("/static/logo.png", raw=True)[0] == 200
+    assert device.get("/static/..%2Fmain.py", raw=True)[0] == 404

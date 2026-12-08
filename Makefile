@@ -1,26 +1,35 @@
 VENV      := .venv
 PY        := $(VENV)/bin/python
-MPY       := .tools/micropython
+PLATFORM  := $(shell uname -s)-$(shell uname -m)
+TOOLS     := .tools/$(PLATFORM)
+MPY       := $(TOOLS)/micropython
 SIM_DIR   := .sim
 SIM_HTTP  ?= 8080
 SIM_OPCUA ?= 4840
 export PATH := $(CURDIR)/$(VENV)/bin:$(PATH)
+# macOS make 3.81 ignores the PATH above for simple commands: call it directly.
+MPREMOTE  := $(if $(wildcard $(VENV)/bin/mpremote),$(VENV)/bin/mpremote,mpremote)
 
-.PHONY: help venv emulator sim sim-portal test test-cpython deploy deploy-mpy repl \
-        firmware-latest firmware-download firmware-build firmware-flash firmware-version upgrade clean
+VERSION_PIN := $(shell tr -d '[:space:]' < MICROPYTHON_VERSION)
+FIRMWARE  := firmware/OPTA_IO-$(VERSION_PIN).dfu
+
+.PHONY: help venv emulator sim sim-portal test test-stage test-cpython firmware flash deploy upgrade \
+        repl flash-test firmware-latest firmware-version clean
 
 help:
 	@echo "make venv               Python venv with pytest, asyncua, mpremote"
-	@echo "make emulator           build MicroPython unix port at \$$(cat MICROPYTHON_VERSION)"
+	@echo "make emulator           build MicroPython unix port at $(VERSION_PIN)"
 	@echo "make sim                run the firmware in the emulator (http://localhost:$(SIM_HTTP), opc.tcp://localhost:$(SIM_OPCUA))"
 	@echo "make sim-portal         same, starting in WiFi setup (captive portal) mode"
-	@echo "make test               run the test suite against the emulator"
-	@echo "make deploy             copy the app to the Opta over USB (deploy-mpy: precompiled)"
+	@echo "make test               run the test suite against the emulator (test-stage: firmware-shaped tree)"
+	@echo "make firmware           build MicroPython $(VERSION_PIN) with the app built in -> $(FIRMWARE)"
+	@echo "make flash              flash $(FIRMWARE) (double-press RESET on the Opta)"
+	@echo "make deploy             firmware + flash"
+	@echo "make upgrade VERSION=vX.Y.Z   switch MicroPython version: emulator, tests, firmware, flash"
 	@echo "make repl               open the Opta's REPL / log"
 	@echo "make firmware-latest    newest MicroPython release for the Opta"
-	@echo "make upgrade [VERSION=vX.Y.Z]   download + flash MicroPython, redeploy app"
-	@echo "make firmware-build [VERSION=..]  build Opta firmware from source"
-	@echo "make firmware-flash FILE=firmware/xxx.dfu"
+	@echo "make firmware-version   MicroPython version running on the Opta"
+	@echo "make flash-test         ERASE the Opta's filesystem (incl. settings) and test its storage"
 
 $(PY):
 	python3 -m venv $(VENV)
@@ -48,36 +57,43 @@ sim-portal: $(MPY)
 test: $(PY) $(MPY)
 	OPTA_PY=$(CURDIR)/$(MPY) $(PY) -m pytest tests
 
+# Same tests against the tree that gets frozen into the firmware.
+test-stage: $(PY) $(MPY)
+	python3 scripts/stage.py build/stage
+	OPTA_SRC=$(CURDIR)/build/stage OPTA_PY=$(CURDIR)/$(MPY) $(PY) -m pytest tests
+
 # Same tests with the firmware running under CPython (no emulator build needed).
 test-cpython: $(PY)
 	OPTA_PY=python3 $(PY) -m pytest tests
 
-deploy:
-	scripts/deploy.sh
+firmware:
+	scripts/build-firmware.sh
 
-deploy-mpy: $(MPY)
-	scripts/deploy.sh --mpy
+flash:
+	scripts/firmware.sh flash $(or $(FILE),$(FIRMWARE))
+
+deploy: firmware flash
+
+# Pin a new MicroPython version, check the app on it, then build and flash.
+upgrade:
+	@test -n "$(VERSION)" || { echo "usage: make upgrade VERSION=vX.Y.Z (see make firmware-latest)"; exit 1; }
+	echo "$(VERSION)" > MICROPYTHON_VERSION
+	scripts/build-emulator.sh $(VERSION)
+	OPTA_PY=$(CURDIR)/$(MPY) $(PY) -m pytest -q tests
+	$(MAKE) deploy
 
 repl:
-	mpremote repl
+	$(MPREMOTE) repl
+
+# ERASES the Opta's filesystem (settings too), then checks its flash stores data correctly.
+flash-test:
+	$(MPREMOTE) run scripts/flash_test.py
 
 firmware-latest:
 	@scripts/firmware.sh latest
 
-firmware-download:
-	scripts/firmware.sh download $(VERSION)
-
-firmware-build:
-	scripts/firmware.sh build $(VERSION)
-
-firmware-flash:
-	scripts/firmware.sh flash $(FILE)
-
 firmware-version:
-	scripts/firmware.sh device-version
-
-upgrade:
-	scripts/firmware.sh upgrade $(VERSION)
+	@scripts/firmware.sh device-version
 
 clean:
-	rm -rf $(SIM_DIR) .pytest_cache tests/__pycache__ src/app/__pycache__
+	rm -rf $(SIM_DIR) build .pytest_cache tests/__pycache__ src/app/__pycache__

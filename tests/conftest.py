@@ -15,7 +15,8 @@ import urllib.error
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "src")
+# OPTA_SRC=build/stage tests the firmware-shaped tree (pages embedded in app/assets.py)
+SRC = os.path.abspath(os.environ.get("OPTA_SRC") or os.path.join(ROOT, "src"))
 
 
 def interpreter():
@@ -23,7 +24,7 @@ def interpreter():
     env = os.environ.get("OPTA_PY")
     if env:
         return env
-    for cand in ("micropython", os.path.join(ROOT, ".tools", "micropython")):
+    for cand in ("micropython", os.path.join(ROOT, ".tools", "%s-%s" % (os.uname().sysname, os.uname().machine), "micropython")):
         path = shutil.which(cand) or (cand if os.path.isfile(cand) else None)
         if path:
             return path

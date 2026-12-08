@@ -3,56 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Opta WiFi setup</title>
-<link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<title>Connect your Opta · Campo Alegro</title>
+<link rel="icon" href="/favicon.ico" type="image/png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--fg:#14181f;--mute:#667085;--line:#e4e7ec;--acc:#0b8f8a;--acc2:#0fb5ae;--err:#f04438;--warn:#fef0c7;--warnfg:#93370d;--sh:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.08)}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--fg:#e6edf3;--mute:#8b949e;--line:#262c36;--warn:#3a2a0a;--warnfg:#fdb022;--sh:none}}
+:root{--bg:#faf8f4;--mist:#eceff5;--card:#fff;--ink:#171a22;--navy:#1c2541;--gold:#e2a13a;--green:#2a493c;--slate:#565b66;--line:#e3e5ea;--warn:#fdf3e1;--warnfg:#7a4d0a;--sh:0 1px 2px rgba(23,26,34,.04),0 10px 30px rgba(28,37,65,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#111727;--mist:#161d31;--card:#1c2541;--ink:#faf8f4;--navy:#faf8f4;--green:#7fbf9e;--slate:#aeb6cc;--line:#2c3656;--warn:#3a2c12;--warnfg:#f5c77a;--sh:none}
+  .logo{filter:invert(94%) sepia(8%) saturate(300%) hue-rotate(10deg)}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center;padding:24px 16px}
-.wrap{width:100%;max-width:440px}
-.brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px}
-h1{font-size:20px;margin:0}
-.sub{color:var(--mute);font-size:13px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--sh)}
-.note{background:var(--warn);color:var(--warnfg);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px;display:none}
-.lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
-.list{border:1px solid var(--line);border-radius:12px;max-height:250px;overflow:auto}
-.net{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 'Nunito Sans',system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;justify-content:center;padding:32px 16px;-webkit-font-smoothing:antialiased}
+.serif{font-family:Fraunces,Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:-.015em}
+.wrap{width:100%;max-width:460px}
+.head{text-align:center;margin-bottom:22px}
+.logo{height:110px;width:auto}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--navy);margin:14px 0 6px}
+h1{margin:0;font-size:34px;line-height:1.1}
+.sub{color:var(--slate);font-size:15px;margin-top:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:var(--sh)}
+.note{background:var(--warn);color:var(--warnfg);border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;margin-bottom:16px;display:none}
+.lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--navy)}
+.list{border:1px solid var(--line);border-radius:16px;max-height:260px;overflow:auto}
+.net{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;font-weight:600}
 .net:last-child{border:0}
-.net:hover,.net.sel{background:var(--bg)}
-.net.sel{box-shadow:inset 3px 0 0 var(--acc)}
+.net:hover,.net.sel{background:var(--mist)}
+.net.sel{box-shadow:inset 3px 0 0 var(--gold)}
 .net .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bars{display:flex;align-items:flex-end;gap:2px;height:14px}
 .bars i{width:3px;background:var(--line);border-radius:1px}
-.bars i.f{background:var(--acc)}
-.lock{font-size:12px;color:var(--mute)}
-.empty{padding:16px;text-align:center;color:var(--mute);font-size:14px}
-label{display:block;font-size:13px;color:var(--mute);margin:14px 0 5px}
-input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
-input:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.bars i.f{background:var(--green)}
+.lock{font-size:12px;color:var(--slate);font-weight:700}
+.empty{padding:18px;text-align:center;color:var(--slate);font-size:14px}
+label{display:block;font-size:14px;font-weight:700;margin:16px 0 6px}
+input{width:100%;font:inherit;font-size:16px;padding:12px 15px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus{outline:2px solid var(--gold);outline-offset:-1px}
 .pw{position:relative}
-.pw button{position:absolute;right:6px;top:6px;border:0;background:none;color:var(--mute);padding:4px 8px;cursor:pointer;font:inherit;font-size:13px}
-.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:6px 10px;font-size:13px}
-.go{width:100%;margin-top:18px;padding:12px;border:0;border-radius:11px;background:var(--acc);color:#fff;font-weight:600;font-size:15px}
+.pw button{position:absolute;right:8px;top:8px;border:0;background:none;color:var(--slate);padding:4px 8px;cursor:pointer;font:inherit;font-size:13px;font-weight:700}
+.btn{font:inherit;cursor:pointer;border:2px solid var(--navy);background:transparent;color:var(--navy);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700}
+.go{width:100%;margin-top:22px;padding:14px;border:2px solid var(--navy);border-radius:999px;background:var(--navy);color:var(--bg);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.go:hover{background:var(--gold);border-color:var(--gold);color:#171a22}
 .go:disabled{opacity:.6}
-details{margin-top:6px}summary{cursor:pointer;color:var(--mute);font-size:13px;margin-top:12px}
+summary{cursor:pointer;color:var(--slate);font-size:14px;font-weight:700;margin-top:16px}
 .done{text-align:center;display:none}
-.done .big{font-size:42px}
-.foot{text-align:center;margin-top:16px;font-size:13px}
-.foot a{color:var(--acc)}
+.done .tick{width:56px;height:56px;border-radius:28px 28px 10px 10px;margin:0 auto 10px;display:grid;place-items:center;background:var(--green);color:var(--bg);font-size:28px}
+.done p{color:var(--slate);font-size:15px}
+.foot{text-align:center;margin-top:20px;font-size:14px;font-weight:700}
+.foot a,.done a{color:var(--navy)}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px}
 @keyframes s{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><div class="logo">O</div><div><h1>Connect your Opta</h1><div class="sub" id="dev">WiFi setup</div></div></div>
+  <div class="head">
+    <img class="logo" src="/static/logo.png" alt="Campo Alegro">
+    <div class="eyebrow">— WiFi setup —</div>
+    <h1 class="serif">Connect your Opta</h1>
+    <div class="sub" id="dev">Choose the network this controller should join.</div>
+  </div>
   <div class="card">
     <div id="setup">
       <div class="note" id="note"></div>
-      <div class="lh"><span>Available networks</span><button class="btn" id="rescan">Rescan</button></div>
+      <div class="lh"><span>Networks nearby</span><button class="btn" id="rescan">Rescan</button></div>
       <div class="list" id="list"><div class="empty"><span class="spin"></span> Scanning…</div></div>
       <form id="f" autocomplete="off">
         <label for="ssid">Network name (SSID)</label>
@@ -66,12 +77,12 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--mute);font-size:13px;m
       </form>
     </div>
     <div class="done" id="done">
-      <div class="big">✓</div>
-      <h2 style="margin:6px 0">Credentials saved</h2>
-      <p class="sub" id="donemsg"></p>
-      <p class="sub">The setup network will disappear. Reconnect your phone or laptop to <b id="dssid"></b>, then open
-      <b><a id="dlink" href="#"></a></b> or check your router for the device's IP address.<br><br>
-      If the device can't join, the setup network comes back. You can also hold the <b>USER</b> button for 5 seconds.</p>
+      <div class="tick">✓</div>
+      <h2 class="serif" style="margin:6px 0">Credentials saved</h2>
+      <p id="donemsg"></p>
+      <p>The setup network will disappear. Reconnect your phone or laptop to <b id="dssid"></b>, then open
+      <b><a id="dlink" href="#"></a></b> or look up the device's IP address in your router.</p>
+      <p>If the device can't join, the setup network comes back. You can also hold the <b>USER</b> button for 5 seconds.</p>
     </div>
   </div>
   <div class="foot"><a href="/dashboard">Open the I/O dashboard →</a></div>
@@ -84,14 +95,14 @@ async function scan(refresh){
   $('#list').innerHTML='<div class="empty"><span class="spin"></span> Scanning…</div>';
   try{const r=await fetch('/api/wifi/scan'+(refresh?'?refresh=1':''));const nets=await r.json();
     if(!nets.length){$('#list').innerHTML='<div class="empty">No networks found. Type the name below.</div>';return}
-    $('#list').innerHTML=nets.map(n=>`<div class="net" data-s="${esc(n.ssid)}">${bars(n.rssi)}<span class="nm">${esc(n.ssid)}</span><span class="lock">${n.secure?'🔒':'open'}</span></div>`).join('');
+    $('#list').innerHTML=nets.map(n=>`<div class="net" data-s="${esc(n.ssid)}">${bars(n.rssi)}<span class="nm">${esc(n.ssid)}</span><span class="lock">${n.secure?'Secured':'Open'}</span></div>`).join('');
     document.querySelectorAll('.net').forEach(el=>el.onclick=()=>{document.querySelectorAll('.net').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');$('#ssid').value=el.dataset.s;$('#pw').focus()});
   }catch(e){$('#list').innerHTML='<div class="empty">Scan failed.</div>'}}
 $('#rescan').onclick=()=>scan(true);
 $('#show').onclick=()=>{const p=$('#pw');p.type=p.type==='password'?'text':'password';$('#show').textContent=p.type==='password'?'Show':'Hide'};
 const reasons={connect_failed:'Could not connect to the saved WiFi network. Check the name and password.',button:'Setup mode was started with the USER button.',not_configured:''};
 fetch('/api/status').then(r=>r.json()).then(s=>{
-  $('#dev').textContent=(s.network.mode==='portal'?'Setup network ':'Connected to ')+s.network.ssid;
+  $('#dev').textContent=s.network.mode==='portal'?'You are on the setup network '+s.network.ssid+'.':'Currently connected to '+s.network.ssid+'.';
   $('#host').value=s.device.name;
   const msg=(reasons[s.portal_reason]||'')+(s.network.last_error?' ('+s.network.last_error+')':'');
   if(msg.trim()){$('#note').textContent=msg;$('#note').style.display='block'}
@@ -100,7 +111,7 @@ fetch('/api/status').then(r=>r.json()).then(s=>{
 $('#f').onsubmit=async e=>{
   e.preventDefault();const b=$('#go');b.disabled=true;b.innerHTML='<span class="spin"></span> Saving…';
   const body={ssid:$('#ssid').value.trim(),password:$('#pw').value,hostname:$('#host').value.trim()};
-  const h={'Content-Type':'application/json'};const k=localStorage.getItem('opta_key');if(k)h['X-API-Key']=k;
+  const h={'Content-Type':'application/json'};let k='';try{k=localStorage.getItem('opta_key')||''}catch(_){};if(k)h['X-API-Key']=k;
   try{const r=await fetch('/api/wifi',{method:'POST',headers:h,body:JSON.stringify(body)});const j=await r.json();
     if(!r.ok)throw new Error(j.error||r.statusText);
     $('#setup').style.display='none';$('#done').style.display='block';$('#donemsg').textContent=j.message;$('#dssid').textContent=body.ssid;
