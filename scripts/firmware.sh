@@ -22,8 +22,15 @@ flash() {
   local file="${1:-}"
   [ -f "$file" ] || die "usage: $0 flash <file.dfu>"
   command -v dfu-util >/dev/null || die "dfu-util missing (apt install dfu-util / brew install dfu-util)"
-  echo ">> put the Opta in bootloader mode: double-press the RESET button"
-  echo "   (the green LED starts fading in and out). Waiting for it…"
+  # A running MicroPython Opta can be sent to the bootloader over USB.
+  local mpr="mpremote"
+  [ -x "$(dirname "$0")/../.venv/bin/mpremote" ] && mpr="$(dirname "$0")/../.venv/bin/mpremote"
+  if command -v "$mpr" >/dev/null && ! dfu-util -l 2>/dev/null | grep -q '\[2341:'; then
+    "$mpr" connect auto exec "import machine; machine.bootloader()" >/dev/null 2>&1 &
+    sleep 3
+  fi
+  echo ">> waiting for the Opta in bootloader mode. If nothing happens, double-press"
+  echo "   the RESET button (the green LED starts fading in and out)."
   local dev=""
   for _ in $(seq 120); do
     dev="$(dfu-util -l 2>/dev/null | grep -oE '\[2341:[0-9a-f]{4}\]' | head -1 | tr -d '[]')" || true

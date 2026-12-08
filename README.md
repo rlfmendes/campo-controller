@@ -1,18 +1,25 @@
-# Opta I/O — MicroPython firmware for the Arduino Opta WiFi
+# Opta I/O — Campo Alegro Land Automation firmware for the Arduino Opta WiFi
 
-MicroPython application for the **Arduino Opta WiFi** (AFX00002) PLC:
+MicroPython application for the **Arduino Opta WiFi** (AFX00002) PLC, a Campo Alegro Land Automation product:
 
 - **WiFi setup portal**: a captive access point (`Opta-XXXX`) opens automatically when no WiFi is configured, when the saved network can't be joined, or when the **USER button is held for 5 seconds**. Phones and laptops get the setup page as a sign-in popup.
 - **Web dashboard** (`http://<device-ip>/`) in the Campo Alegro design: toggle the 4 relays and watch the 8 inputs (voltage + digital state) live, in a light or dark theme. Works on phones.
 - **REST API** (JSON) for the same I/O, with an optional API key.
 - **OPC UA server** (`opc.tcp://<device-ip>:4840`) with browse, read, write and subscriptions. Tested with asyncua; written to work with UaExpert, Node-RED, Ignition and similar clients.
+- **Modbus TCP** (port 502) and **Modbus RTU on the RS-485 port**, same register map.
+- **MQTT** with **Home Assistant discovery**: relays appear as switches, inputs as binary sensors plus voltage and counter sensors.
+- **Bluetooth LE** service: read inputs, switch relays and set up WiFi from a phone.
+- **Automation without a network**: time schedules (with day-of-week) and input → output rules (follow, invert, toggle, timed pulse).
+- **Pulse counters** on every input (rain gauges, flow and energy meters up to about 10 pulses/s) with scaling and units, and a **24 h history** chart.
+- **Ethernet** (DHCP) next to WiFi: with a cable plugged in, no WiFi setup is needed.
+- **Hardware watchdog**, and support for **Opta expansion modules** (digital and analog).
 - **Emulator**: the firmware runs unchanged on MicroPython's unix port with simulated I/O, so everything is tested without hardware.
 
 ## Status LED
 
 | LED                      | Meaning                               |
 |--------------------------|---------------------------------------|
-| green, solid             | connected to WiFi                     |
+| green, solid             | connected (WiFi or Ethernet)          |
 | green, blinking          | joining WiFi                          |
 | blue, blinking           | setup portal active                   |
 | blue → red while holding | USER button held (portal at 5 s)      |
@@ -26,7 +33,7 @@ The app is built into a custom MicroPython firmware (`OPTA_IO`), see [Firmware](
 make deploy   # build the firmware (in Docker if there's no ARM compiler) and flash it
 ```
 
-When asked, double-press the Opta's RESET button (the green LED fades in and out). Then join the `Opta-XXXX` WiFi network from a phone. The setup page opens. Pick your network and enter its password. The device restarts and joins it. Open `http://opta.local` (mDNS, if your network supports it) or the IP address shown in your router.
+If the Opta is already running this firmware, `make flash` switches it to the bootloader over USB. Otherwise double-press its RESET button when asked (the green LED fades in and out). Then join the `Opta-XXXX` WiFi network from a phone. The setup page opens. Pick your network and enter its password. The device restarts and joins it. With an Ethernet cable plugged in, the dashboard is reachable right away and the WiFi step can be skipped. Open `http://opta.local` (mDNS, if your network supports it) or the IP address shown in your router.
 
 ## Development
 
@@ -62,7 +69,8 @@ Emulator builds live in `.tools/<os>-<arch>/`, so the Mac host and the Linux dev
 - **Filesystem on the MCU's internal flash** (about 110 KB) instead of the external QSPI chip. On some Optas MicroPython's QSPI driver corrupts stored data (seen on v1.25–v1.29; files come back with flipped bits).
 - **App and web pages frozen into the firmware.** [scripts/stage.py](scripts/stage.py) turns `src/www` into `app/assets.py`. The filesystem only holds `config.json` and a one-line `main.py`, which a frozen boot hook ([board/opta_boot.py](board/opta_boot.py)) writes on every boot.
 - **USB serial only:** the filesystem is never exposed as a USB drive.
-- **No Bluetooth**, to make room (about 1080 of 1280 KB used).
+- **Web pages and logos stored gzip-compressed** (about 11 KB in total) and sent compressed; logos are SVG.
+- **No OpenAMP** (the M4 core RPC isn't used), to make room. Bluetooth (NimBLE) stays. About 1130 of 1280 KB used.
 
 Without `arm-none-eabi-gcc` the build runs in Docker (image `opta-fw-builder`, from [scripts/firmware.Dockerfile](scripts/firmware.Dockerfile)), so nothing gets installed on the host. The devcontainer has the compiler.
 
@@ -91,13 +99,21 @@ All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (o
 
 | Method & path                | Description |
 |------------------------------|-------------|
-| `GET /api/io`                | outputs, inputs, button, uptime in one call |
+| `GET /api/io`                | outputs, inputs, button, uptime and counters in one call |
 | `GET /api/outputs[/<1-4>]`   | relay state(s) |
 | `PUT /api/outputs/<1-4>`     | `{"state": true \| false \| "toggle"}` (also `?state=on`) |
 | `PUT /api/outputs`           | `{"states": [true, null, "toggle", false]}` (`null` = unchanged) |
 | `GET /api/inputs[/<1-8>]`    | `{"id","name","voltage","state"}`; state = voltage ≥ `input_threshold` |
-| `GET /api/status`            | device, network and OPC UA info |
-| `GET /api/config` / `PUT /api/config` | names, hostname, threshold, api_key, opcua_user/password, timeouts |
+| `GET /api/status`            | device, network, OPC UA and service info |
+| `GET /api/services`          | MQTT, Modbus, Bluetooth, automation, watchdog status |
+| `GET /api/counters`          | pulse counters: `{"count","value","unit"}` (value = count × scale) |
+| `PUT /api/counters/<1-8>`    | `{"count": 0}` set one counter; `POST /api/counters/reset` resets all |
+| `GET /api/history`           | last 24 h every 5 min: `t`, `voltages[8][]`, relay and input bitmasks |
+| `GET /api/automation`        | clock, schedules, rules, last action |
+| `PUT /api/schedules`         | `[{"relay":1,"on":"06:30","off":"07:15","days":[0,1,2,3,4]}]` (0 = Monday, `[]` = every day) |
+| `PUT /api/rules`             | `[{"input":1,"relay":2,"mode":"follow\|invert\|toggle\|pulse","seconds":5,"threshold":7.5}]` |
+| `GET /api/expansions`        | detected expansion modules; `PUT /api/expansions/<n>` `{"outputs": 0b1010}` |
+| `GET /api/config` / `PUT /api/config` | names, hostname, threshold, api_key, opcua_user/password, timeouts, `tz_offset`, `ethernet`, `watchdog`, `counter_scale`/`counter_unit`/`counter_save_minutes`, `modbus{}`, `mqtt{}`, `ble{}` (`restart_required` in the reply says when a restart is needed) |
 | `GET /api/wifi/scan`         | nearby networks |
 | `POST /api/wifi`             | `{"ssid","password","hostname"?}`: save and join |
 | `POST /api/reboot`           | restart |
@@ -121,6 +137,57 @@ Endpoint `opc.tcp://<ip>:4840`, SecurityPolicy **None**. Anonymous by default. S
 
 Namespace 1 is `urn:arduino:opta`. Browse path: `Objects/Opta/{Outputs,Inputs}`. Display names follow the names set in the dashboard.
 
+## Modbus
+
+TCP on port 502 (`modbus.tcp`, `modbus.port`) and, when `modbus.rtu` is on, RTU on the RS-485 port (`baud`, `parity` N/E/O, 8 data bits, 1 stop bit, unit id `modbus.unit`). Addresses are 0-based:
+
+| Table              | Address | Content |
+|--------------------|---------|---------|
+| Coils              | 0–3     | relays 1–4 (read/write) |
+| Discrete inputs    | 0–7     | inputs 1–8; 8 = USER button |
+| Input registers    | 0–7     | input voltage in mV |
+|                    | 8–23    | pulse counters 1–8, 32 bit, high word first |
+|                    | 24–25   | uptime in seconds, 32 bit |
+| Holding registers  | 0       | relays as a bitmask (bit 0 = relay 1, read/write) |
+
+Function codes 1, 2, 3, 4, 5, 6, 15 and 16.
+
+## MQTT and Home Assistant
+
+Settings › MQTT: broker host/port, user/password, topic prefix. Topics (`<base>` = `<prefix>/<hostname>`):
+
+| Topic | Payload |
+|-------|---------|
+| `<base>/status` | `online` / `offline` (retained, last will) |
+| `<base>/relay/<n>` | `ON` / `OFF` (retained) |
+| `<base>/relay/<n>/set` | send `ON`, `OFF` or `TOGGLE` |
+| `<base>/input/<n>` | `ON` / `OFF` (retained) |
+| `<base>/input/<n>/voltage` | volts |
+| `<base>/input/<n>/count` | scaled counter |
+
+Changes go out immediately, and everything again every `mqtt.interval` seconds (60). With discovery on, Home Assistant lists the Opta as a device with 4 switches and 8 × (binary sensor, voltage, counter). QoS 0, no TLS: use it on a local broker.
+
+## Bluetooth LE
+
+The Opta advertises with its hostname. Service `6f700000-0c5a-4b3e-9e15-0a1c5a1e0001`; characteristics differ in the first group (`6f70XXXX-…`):
+
+| UUID prefix | Access | Content |
+|-------------|--------|---------|
+| `6f700002`  | read/write/notify | relays, 1 byte bitmask |
+| `6f700003`  | read/notify | inputs: 8 × uint16 mV (little-endian) + 1 byte state bitmask |
+| `6f700004`  | write | WiFi setup: `{"ssid":"…","password":"…"}` |
+| `6f700005`  | write | API key, when one is set (unlocks writes for this connection) |
+| `6f700006`  | read | `{"name","ip","version"}` |
+
+Any generic BLE app (nRF Connect, LightBlue) can use it.
+
+## Automation, counters and history
+
+- **Schedules** switch a relay on at `on` and off at `off` (a window may cross midnight). They need the clock, which is set over NTP once the Opta is online; set `tz_offset` (minutes from UTC) in Settings. Manual switching in between is kept until the next start or end.
+- **Rules** act on an input (optionally with their own voltage threshold): `follow`, `invert`, `toggle` on each rising edge, or `pulse` the relay for N seconds. They run on the Opta, with or without a network.
+- **Counters** count rising edges on every input, sampled every 50 ms (up to about 10 pulses/s). Set a scale and unit per input (e.g. 0.2 mm per rain-gauge tip). They are saved to flash every `counter_save_minutes` (default 6 h) and before a restart from the API. The internal flash wears out after about 10 000 writes, so keep this coarse.
+- **History** keeps one sample of every input voltage and the relay states every 5 minutes for 24 hours, in RAM (lost on restart).
+
 ## Layout
 
 ```
@@ -133,8 +200,14 @@ src/                 copied to the Opta's flash
   app/http.py        tiny asyncio HTTP server
   app/web.py         pages + REST API
   app/opcua.py       OPC UA binary server
+  app/modbus.py      Modbus TCP + RTU (RS-485) server
+  app/mqtt.py        MQTT client + Home Assistant discovery
+  app/ble.py         Bluetooth LE GATT service
+  app/automation.py  schedules and rules
+  app/metrics.py     pulse counters and 24 h history
+  app/expansion.py   Opta expansion modules
   app/config.py      config.json handling
-  www/               dashboard and setup portal pages (Campo Alegro design, logo)
+  www/               dashboard and setup portal pages (Campo Alegro design, SVG logos)
 tests/               pytest suite against the emulator (asyncua as OPC UA client)
 board/               OPTA_IO firmware: frozen-module manifest and boot hook
 scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmware (flash), flash_test
@@ -145,4 +218,5 @@ scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmw
 - Input voltage uses the Opta's divider factor (`V = Vadc / 0.3034`). The ADC tops out around 10.9 V, so 24 V signals show as `>10` and read as ON.
 - Outputs start OFF after every boot.
 - The setup portal retries the saved WiFi every `portal_timeout` seconds (default 600) if nobody is using it, so a router outage at power-up doesn't strand the device.
-- Runs on a physical Opta WiFi (boot, setup portal, storage). Relays, inputs and the WiFi join are not yet checked on hardware.
+- The emulator can pretend an Ethernet cable is plugged in: `OPTA_SIM_ETHERNET=1 make sim`. `OPTA_HISTORY_STEP=5` records history every 5 s instead of 5 min.
+- Checked on a physical Opta WiFi: boot, setup portal, storage, and the startup of Modbus TCP, Bluetooth advertising and the watchdog. Relays, inputs, the WiFi join, Ethernet, RS-485, MQTT against a real broker, a phone over Bluetooth and expansion modules are not yet checked on hardware.
