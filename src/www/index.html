@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opta I/O</title>
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--fg:#14181f;--mute:#667085;--line:#e4e7ec;--acc:#0b8f8a;--acc2:#0fb5ae;--on:#12b76a;--off:#d0d5dd;--warn:#f79009;--err:#f04438;--sh:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--fg:#e6edf3;--mute:#8b949e;--line:#262c36;--off:#30363d;--sh:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:12px;padding:16px max(16px,calc(50% - 560px));border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#fff;font-weight:700}
+h1{font-size:17px;margin:0}
+.sub{color:var(--mute);font-size:13px}
+.sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--off)}
+.dot.ok{background:var(--on);box-shadow:0 0 0 3px rgba(18,183,106,.18)}
+.dot.bad{background:var(--err)}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:7px 12px}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+main{max-width:1120px;margin:0 auto;padding:20px 16px 40px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:26px 0 12px;display:flex;align-items:center;gap:10px}
+h2 .sp{flex:1}
+.grid{display:grid;gap:12px}
+.outs{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.ins{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--sh)}
+.out{display:flex;align-items:center;gap:14px;cursor:pointer;user-select:none;transition:border-color .15s}
+.out:hover{border-color:var(--acc)}
+.out.on{border-color:var(--on)}
+.out .n{flex:1;min-width:0}
+.out .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.out .s{font-size:12px;color:var(--mute)}
+.sw{width:46px;height:26px;border-radius:99px;background:var(--off);position:relative;transition:background .15s;flex:none}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.on .sw{background:var(--on)}
+.on .sw:after{transform:translateX(20px)}
+.relayic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--bg);color:var(--mute);font-weight:700;font-size:13px;flex:none}
+.on .relayic{background:rgba(18,183,106,.14);color:var(--on)}
+.in .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.in .t{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in .v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;margin:8px 0 6px}
+.in .v small{font-size:14px;color:var(--mute);font-weight:500}
+.bar{height:6px;border-radius:99px;background:var(--off);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
+.lamp{width:12px;height:12px;border-radius:50%;background:var(--off);flex:none}
+.lamp.on{background:var(--on);box-shadow:0 0 0 4px rgba(18,183,106,.2)}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.kv:last-child{border:0}
+.kv span:first-child{color:var(--mute)}
+.kv span:last-child{text-align:right;word-break:break-all}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);padding:2px 6px;border-radius:6px}
+pre{font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);padding:12px;border-radius:10px;overflow:auto;margin:8px 0 0}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--fg);padding:0;width:min(520px,calc(100% - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:20px}
+.dlg h3{margin:0 0 14px}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+input{width:100%;font:inherit;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+input:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.off-banner{display:none;background:var(--err);color:#fff;text-align:center;padding:6px;font-size:13px}
+.offline .off-banner{display:block}
+@media (max-width:600px){header .chip.hide-s{display:none}.in .v{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="off-banner">Connection to the device lost, retrying…</div>
+<header>
+  <div class="logo">O</div>
+  <div><h1 id="name">Opta</h1><div class="sub" id="sub">Arduino Opta</div></div>
+  <div class="sp"></div>
+  <span class="chip hide-s" id="net"><span class="dot" id="netdot"></span><span id="nettxt">…</span></span>
+  <button class="btn" id="setbtn" title="Settings">Settings</button>
+</header>
+<main>
+  <h2>Outputs <span class="sp"></span><button class="btn" id="alloff">All off</button></h2>
+  <div class="grid outs" id="outs"></div>
+
+  <h2>Inputs <span class="sp"></span><span class="chip">USER button <span class="lamp" id="btn"></span></span></h2>
+  <div class="grid ins" id="ins"></div>
+
+  <h2>Device & integration</h2>
+  <div class="info">
+    <div class="card" id="dev"></div>
+    <div class="card">
+      <div class="kv"><span>OPC UA endpoint</span><span><code id="opc">…</code></span></div>
+      <div class="kv"><span>Security</span><span>None · <span id="opcauth">anonymous</span></span></div>
+      <div class="kv"><span>Sessions</span><span id="opcs">0</span></div>
+      <div class="kv"><span>Nodes</span><span><code>ns=1;s=Relay1..4</code>, <code>Input1..8</code></span></div>
+    </div>
+    <div class="card">
+      <div class="kv"><span>REST API</span><span><code>/api/io</code></span></div>
+      <pre id="curl"></pre>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg"><form class="dlg" method="dialog" id="form">
+  <h3>Settings</h3>
+  <label>Device name (hostname)</label><input name="hostname" maxlength="32">
+  <label>Output names</label><div class="row2" id="rn"></div>
+  <label>Input names</label><div class="row2" id="inn"></div>
+  <label>Digital ON threshold (volts)</label><input name="input_threshold" type="number" step="0.1" min="0" max="24">
+  <label>REST API key (blank = no auth)</label><input name="api_key" type="password" placeholder="unchanged" autocomplete="off">
+  <div class="acts">
+    <a class="btn" href="/setup" style="text-decoration:none;margin-right:auto">WiFi setup</a>
+    <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    <button class="btn pri" value="save" id="save">Save</button>
+  </div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+let cfg=null,ioState=null,busy=0;
+const key=()=>localStorage.getItem('opta_key')||'';
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
+async function api(path,method='GET',body){
+  const h={'Content-Type':'application/json'};if(key())h['X-API-Key']=key();
+  const r=await fetch(path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)});
+  if(r.status===401){const k=prompt('This device requires an API key:');if(k!==null){localStorage.setItem('opta_key',k);return api(path,method,body)}throw new Error('unauthorized')}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function renderOuts(o){
+  const el=$('#outs');
+  if(el.children.length!==o.length){el.innerHTML=o.map(x=>`<div class="card out" data-id="${x.id}" role="switch" tabindex="0"><div class="relayic">Q${x.id}</div><div class="n"><div class="t"></div><div class="s"></div></div><div class="sw"></div></div>`).join('');
+    el.querySelectorAll('.out').forEach(c=>{const f=()=>toggle(+c.dataset.id);c.onclick=f;c.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();f()}}})}
+  o.forEach((x,i)=>{const c=el.children[i];c.classList.toggle('on',x.state);c.setAttribute('aria-checked',x.state);c.querySelector('.t').textContent=x.name;c.querySelector('.s').textContent=x.state?'ON · closed':'OFF · open'})}
+function renderIns(a){
+  const el=$('#ins');
+  if(el.children.length!==a.length)el.innerHTML=a.map(x=>`<div class="card in"><div class="top"><span class="t"></span><span class="lamp"></span></div><div class="v"></div><div class="bar"><i></i></div></div>`).join('');
+  a.forEach((x,i)=>{const c=el.children[i];c.querySelector('.t').textContent=`I${x.id} · ${x.name}`;c.querySelector('.lamp').classList.toggle('on',x.state);
+    c.querySelector('.v').innerHTML=(x.voltage>10.5?'&gt;10':x.voltage.toFixed(2))+' <small>V</small>';c.querySelector('.bar i').style.width=Math.min(100,x.voltage*10)+'%'})}
+async function toggle(id){
+  const cur=ioState.outputs[id-1];cur.state=!cur.state;renderOuts(ioState.outputs);busy++;
+  try{const r=await api('/api/outputs/'+id,'PUT',{state:cur.state});ioState.outputs[id-1]=r}catch(e){cur.state=!cur.state;toast('Failed: '+e.message)}
+  busy--;renderOuts(ioState.outputs)}
+$('#alloff').onclick=async()=>{try{ioState.outputs=await api('/api/outputs','PUT',{states:[false,false,false,false]});renderOuts(ioState.outputs)}catch(e){toast('Failed: '+e.message)}};
+async function poll(){
+  if(!document.hidden&&!busy){try{const r=await api('/api/io');ioState=r;renderOuts(r.outputs);renderIns(r.inputs);$('#btn').classList.toggle('on',r.button);document.body.classList.remove('offline')}catch(e){document.body.classList.add('offline')}}
+  setTimeout(poll,500)}
+function fmtUp(s){const d=s/86400|0,h=s/3600%24|0,m=s/60%60|0;return (d?d+'d ':'')+(h?h+'h ':'')+m+'m'}
+async function status(){
+  try{const s=await api('/api/status'),d=s.device,n=s.network;
+    $('#name').textContent=d.name;document.title=d.name+' · Opta I/O';
+    $('#sub').textContent=d.simulated?'Arduino Opta · emulator':'Arduino Opta · fw '+d.version;
+    const ok=n.mode==='sta';$('#netdot').className='dot '+(ok?'ok':'bad');
+    $('#nettxt').textContent=ok?`${n.ssid} · ${n.ip}${n.rssi!=null?' · '+n.rssi+' dBm':''}`:n.mode==='portal'?'Setup mode · '+n.ssid:n.mode;
+    $('#opc').textContent=s.opcua.url;$('#opcs').textContent=s.opcua.sessions;$('#opcauth').textContent=s.opcua.auth;
+    const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`;
+    $('#dev').innerHTML=kv('Hostname',d.name)+kv('IP address',n.ip)+kv('Uptime',fmtUp(d.uptime))+kv('MicroPython',d.micropython)+kv('Free memory',d.mem_free==null?'–':(d.mem_free/1024).toFixed(0)+' KB')+kv('Device ID',d.id);
+    const host=location.host,auth=s.auth_required?' -H "X-API-Key: …"':'';
+    $('#curl').textContent=`curl http://${host}/api/io\ncurl -X PUT${auth} -d '{"state":true}' \\\n  http://${host}/api/outputs/1`;
+  }catch(e){}
+  setTimeout(status,5000)}
+$('#setbtn').onclick=async()=>{
+  try{cfg=await api('/api/config')}catch(e){return toast(e.message)}
+  const f=$('#form');f.hostname.value=cfg.hostname;f.input_threshold.value=cfg.input_threshold;f.api_key.value='';
+  f.api_key.placeholder=cfg.api_key?'set (leave blank to keep)':'not set';
+  $('#rn').innerHTML=cfg.relay_names.map((n,i)=>`<input data-r="${i}" maxlength="32" value="${esc(n)}">`).join('');
+  $('#inn').innerHTML=cfg.input_names.map((n,i)=>`<input data-i="${i}" maxlength="32" value="${esc(n)}">`).join('');
+  $('#dlg').showModal()};
+$('#dlg').addEventListener('close',async()=>{
+  if($('#dlg').returnValue!=='save')return;const f=$('#form');
+  const body={hostname:f.hostname.value.trim()||'opta',input_threshold:+f.input_threshold.value,
+    relay_names:[...document.querySelectorAll('[data-r]')].map(x=>x.value),input_names:[...document.querySelectorAll('[data-i]')].map(x=>x.value)};
+  if(f.api_key.value)body.api_key=f.api_key.value;
+  try{await api('/api/config','PUT',body);if(body.api_key)localStorage.setItem('opta_key',body.api_key);toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
+poll();status();
+</script>
+</body>
+</html>
