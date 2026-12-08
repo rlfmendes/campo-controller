@@ -3,13 +3,21 @@
 import sys
 
 from . import config
-from .compat import asyncio, ticks_ms, ticks_diff, file_exists, remove
-from .hw import IO, unique_id
+from .compat import asyncio, ticks_ms, ticks_diff, file_exists, remove, getenv, unix_time
+from .hw import IO, unique_id, NUM_INPUTS
 from .wifi import WiFi
 from .dns import CaptiveDNS
+from .metrics import Metrics
+from .automation import Automation
+from .mqtt import MQTT
+from .ble import BLE
+from .expansion import Expansions
+from .modbus import ModbusMap, ModbusTCP, ModbusRTU
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 LONG_PRESS_MS = 5000
+SAMPLE_MS = 50  # input sampling period (pulse counting up to ~10 Hz)
+WDT_MS = 16000
 
 
 def _reset():
@@ -35,6 +43,42 @@ class App:
         self.portal_since = 0
         self.portal_touched = False  # someone used the portal -> don't auto-retry
         self.button_ms = 0
+        self.version = VERSION
+        self._samples = [(0.0, False)] * NUM_INPUTS
+        base = config.PATH.rsplit("/", 1)[0] + "/" if "/" in config.PATH else ""
+        self.metrics = Metrics(self.cfg, base, int(getenv("OPTA_HISTORY_STEP", "300")))
+        self.auto = Automation(self)
+        self.mqtt = MQTT(self)
+        self.ble = BLE(self)
+        self.expansions = Expansions(self)
+        self.modbus = ModbusMap(self)
+        self.modbus_tcp = None
+        self.modbus_rtu = None
+        self.wdt = None
+
+    # ---- I/O shared by REST, OPC UA, Modbus, MQTT, BLE, automation ---
+    def inputs_cache(self):
+        """Last sampled inputs [(volts, state)], refreshed every SAMPLE_MS."""
+        return self._samples
+
+    def set_relay(self, i, state, source="api"):
+        state = bool(state)
+        changed = self.io.get_relay(i) != state
+        self.io.set_relay(i, state)
+        if changed:
+            self.mqtt.notify("relay:%d" % i)
+            self.ble.update(inputs=False)
+        return state
+
+    def ip(self):
+        return self.wifi.ip()
+
+    def reboot(self):
+        try:
+            self.metrics.save()  # don't lose pulse counts
+        except Exception:
+            pass
+        _reset()
 
     # ---- info -------------------------------------------------------
     def uptime(self):
@@ -63,6 +107,7 @@ class App:
             "simulated": self.sim,
             "uptime": self.uptime(),
             "mem_free": mem,
+            "time": int(unix_time()),
         }
 
     # ---- modes ------------------------------------------------------
@@ -73,6 +118,8 @@ class App:
         if ok:
             print("wifi: connected, ip", self.wifi.ip())
             self._sync_time()
+            if self.ble.active:
+                self.ble.update_info()
         else:
             print("wifi:", self.wifi.last_error)
         return ok
@@ -111,10 +158,10 @@ class App:
         config.save(self.cfg)
         await asyncio.sleep(1)  # let the HTTP response go out first
         if not self.sim:
-            _reset()  # cleanest way to tear down the AP and rejoin
+            self.reboot()  # cleanest way to tear down the AP and rejoin
             return
         self.leave_portal()
-        if not await self.connect_sta():
+        if not await self.connect_sta() and not self.wifi.lan_up():
             self.enter_portal("connect_failed")
 
     def request_portal(self):
@@ -127,7 +174,7 @@ class App:
             return
         with open(config.PORTAL_FLAG, "w") as f:
             f.write("button")
-        _reset()
+        self.reboot()
 
     # ---- background tasks -------------------------------------------
     async def button_task(self):
@@ -160,7 +207,7 @@ class App:
                 self.io.leds(b=(n % 4) < 2)  # blue blink
             elif mode == "connecting":
                 self.io.leds(g=n % 2 == 0)  # green fast blink
-            elif mode == "sta" and self.wifi.sta_connected():
+            elif self.wifi.online():
                 self.io.leds(g=True)
             else:
                 self.io.leds(r=True)
@@ -185,8 +232,14 @@ class App:
                 ):
                     print("portal: timeout, retrying saved WiFi")
                     self.leave_portal()
-                    if not await self.connect_sta():
+                    if not await self.connect_sta() and not self.wifi.lan_up():
                         self.enter_portal("connect_failed")
+            elif mode == "off" and self.cfg["wifi"]["ssid"] and not self.portal_touched:
+                # running on Ethernet after a failed WiFi join: retry now and then
+                self._retry = getattr(self, "_retry", 0) + 1
+                if self._retry % 60 == 0:
+                    if not await self.connect_sta():
+                        self.wifi.mode = "off"
 
     # ---- main -------------------------------------------------------
     async def run(self):
@@ -201,20 +254,94 @@ class App:
         elif self.io.button():
             forced = "button"  # held while powering up
 
+        lan = await self.wifi.start_lan()
+        if lan:
+            self._sync_time()
         if forced:
             self.enter_portal(forced)
         elif not self.cfg["wifi"]["ssid"]:
-            self.enter_portal("not_configured")
+            if not lan:
+                self.enter_portal("not_configured")
         elif not await self.connect_sta():
-            self.enter_portal("connect_failed")
+            if lan:
+                self.wifi.mode = "off"  # stay reachable over Ethernet
+            else:
+                self.enter_portal("connect_failed")
 
+        self._samples = self.io.inputs()
+        self.metrics.sample([s for _, s in self._samples])
         http = build_server(self)
         await http.start(self.cfg["http_port"])
         self.opcua = OPCUAServer(self)
         await self.opcua.start(self.cfg["opcua_port"])
+        await self.start_services()
 
         asyncio.create_task(self.button_task())
         asyncio.create_task(self.led_task())
         asyncio.create_task(self.watchdog_task())
+        asyncio.create_task(self.io_task())
+        self.start_wdt()
         while True:
             await asyncio.sleep(3600)
+
+    async def start_services(self):
+        mb = self.cfg["modbus"]
+        if mb["tcp"]:
+            try:
+                self.modbus_tcp = ModbusTCP(self.modbus, mb["unit"])
+                await self.modbus_tcp.start(mb["port"])
+            except Exception as e:
+                print("modbus: tcp failed:", e)
+        if mb["rtu"] and not self.sim:
+            self.modbus_rtu = ModbusRTU(self.modbus, mb)
+            asyncio.create_task(self.modbus_rtu.run())
+        self.mqtt.restart()
+        self.ble.start()
+        self.expansions.detect()
+        if self.expansions.items:
+            asyncio.create_task(self.expansions.keepalive())
+
+    def start_wdt(self):
+        if self.sim or not self.cfg["watchdog"]:
+            return
+        try:
+            from machine import WDT
+
+            self.wdt = WDT(timeout=WDT_MS)
+            print("watchdog: on (%d s)" % (WDT_MS // 1000))
+        except Exception as e:
+            print("watchdog: unavailable:", e)
+
+    async def io_task(self):
+        """Sample the inputs: counters, rules, MQTT/BLE updates, history."""
+        last_sec = last_hist = last_save = ticks_ms()
+        ble_dirty = False
+        self.metrics.record(unix_time(), [v for v, _ in self._samples], self.io.relays, [s for _, s in self._samples])
+        while True:
+            await asyncio.sleep(SAMPLE_MS / 1000)
+            if self.wdt:
+                self.wdt.feed()
+            prev = self._samples
+            cur = self.io.inputs()
+            self._samples = cur
+            for i in self.metrics.sample([s for _, s in cur]):
+                self.mqtt.notify("counter:%d" % i)
+            for i in range(NUM_INPUTS):
+                if cur[i][1] != prev[i][1]:
+                    self.mqtt.notify("input:%d" % i)
+                    ble_dirty = True
+            self.auto.on_inputs(cur)
+            now = ticks_ms()
+            if ticks_diff(now, last_sec) >= 1000:
+                last_sec = now
+                self.auto.tick()
+                if ble_dirty or self.ble.conns:
+                    self.ble.update(relays=False)
+                    ble_dirty = False
+            if ticks_diff(now, last_hist) >= self.metrics.step * 1000:
+                last_hist = now
+                self.metrics.record(unix_time(), [v for v, _ in cur], self.io.relays, [s for _, s in cur])
+            mins = self.cfg["counter_save_minutes"]
+            if mins and ticks_diff(now, last_save) >= mins * 60000:
+                last_save = now
+                self.metrics.save()

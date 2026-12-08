@@ -1,6 +1,6 @@
 # WiFi station / access-point management for the Opta's CYW43 radio.
 # Without a `network` module (emulator) everything is simulated.
-from .compat import asyncio, ticks_ms, ticks_diff
+from .compat import asyncio, ticks_ms, ticks_diff, getenv
 
 try:
     import network
@@ -30,7 +30,9 @@ class WiFi:
         self.last_error = ""
         self.scan_cache = []
         self.ap_ssid = cfg["ap"]["ssid"] or ("Opta-" + uid[-4:].upper())
-        self.sta = self.ap = None
+        self.sta = self.ap = self.lan = None
+        # The emulator can pretend a cable is plugged in (OPTA_SIM_ETHERNET=1).
+        self.sim_lan = getenv("OPTA_SIM_ETHERNET", "") == "1"
         if REAL:
             try:
                 network.hostname(cfg["hostname"])
@@ -38,6 +40,47 @@ class WiFi:
                 pass
             self.sta = network.WLAN(network.STA_IF)
             self.ap = network.WLAN(network.AP_IF)
+
+    # ---- ethernet ---------------------------------------------------
+    async def start_lan(self, wait_s=6):
+        """Bring up Ethernet with DHCP; True if it got an address."""
+        if not self.cfg["ethernet"]:
+            return False
+        if self.sim:
+            return self.sim_lan
+        try:
+            self.lan = network.LAN()
+            self.lan.active(True)
+        except Exception as e:
+            print("eth: unavailable:", e)
+            self.lan = None
+            return False
+        t0 = ticks_ms()
+        while ticks_diff(ticks_ms(), t0) < wait_s * 1000:
+            if self.lan_up():
+                print("eth: up, ip", _ip(self.lan))
+                return True
+            await asyncio.sleep(0.25)
+        print("eth: no link/address (yet)")
+        return False
+
+    def lan_up(self):
+        if self.sim:
+            return self.sim_lan and self.cfg["ethernet"]
+        if self.lan is None:
+            return False
+        try:
+            return self.lan.isconnected() and _ip(self.lan) not in ("0.0.0.0", "")
+        except Exception:
+            return False
+
+    def lan_ip(self):
+        if self.sim:
+            return "127.0.0.1" if self.lan_up() else "0.0.0.0"
+        return _ip(self.lan) if self.lan_up() else "0.0.0.0"
+
+    def online(self):
+        return self.lan_up() or (self.mode == "sta" and self.sta_connected())
 
     # ---- station ----------------------------------------------------
     async def connect(self, ssid, password, timeout_s):
@@ -125,10 +168,12 @@ class WiFi:
 
     # ---- info -------------------------------------------------------
     def ip(self):
-        if self.sim:
-            return "127.0.0.1" if self.mode == "sta" else AP_IP
         if self.mode == "portal":
-            return _ip(self.ap)
+            return AP_IP if self.sim else _ip(self.ap)
+        if self.lan_up():
+            return self.lan_ip()
+        if self.sim:
+            return "127.0.0.1" if self.mode == "sta" else "0.0.0.0"
         return _ip(self.sta)
 
     def status(self):
@@ -139,6 +184,7 @@ class WiFi:
             "ssid": self.cfg["wifi"]["ssid"] if self.mode != "portal" else self.ap_ssid,
             "rssi": None,
             "last_error": self.last_error,
+            "ethernet": {"enabled": self.cfg["ethernet"], "link": self.lan_up(), "ip": self.lan_ip()},
         }
         if self.mode == "sta":
             if self.sim:

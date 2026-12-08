@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Opta I/O · Campo Alegro</title>
-<link rel="icon" href="/favicon.ico" type="image/png">
+<title>Opta I/O · Campo Alegro Land Automation</title>
+<link rel="icon" href="/static/mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
 <style>
 /* Campo Alegro design tokens */
 :root{--bg:#faf8f4;--mist:#eceff5;--card:#fff;--ink:#171a22;--navy:#1c2541;--gold:#e2a13a;--green:#2a493c;--slate:#565b66;--line:#e3e5ea;--on:#2a493c;--onsoft:rgba(42,73,60,.12);--err:#b42318;--sh:0 1px 2px rgba(23,26,34,.04),0 6px 20px rgba(28,37,65,.06)}
 @media (prefers-color-scheme:dark){:root{--bg:#111727;--mist:#161d31;--card:#1c2541;--ink:#faf8f4;--navy:#faf8f4;--slate:#aeb6cc;--line:#2c3656;--on:#7fbf9e;--onsoft:rgba(127,191,158,.16);--err:#f97066;--sh:none}
-  .mark{filter:invert(94%) sepia(8%) saturate(300%) hue-rotate(10deg)}}
+  .mark{filter:brightness(0) invert(96%) sepia(12%)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Nunito Sans',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
 .serif{font-family:Fraunces,Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:-.015em}
@@ -92,14 +92,42 @@ input:focus{outline:2px solid var(--gold);outline-offset:-1px}
 .off-banner{display:none;background:var(--err);color:#fff;text-align:center;padding:7px;font-size:14px;font-weight:700}
 .offline .off-banner{display:block}
 footer{text-align:center;color:var(--slate);font-size:13px;padding:28px 0}
+.cnt{margin-top:10px;font-size:13px;color:var(--slate);font-weight:700;display:flex;justify-content:space-between}
+.cnt b{color:var(--ink);font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px}
+.card h3{margin:0 0 4px;font-size:20px}
+.hint{margin:0 0 12px;color:var(--slate);font-size:14px}
+.rows{display:grid;gap:8px}
+.r{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:14px;font-size:14px}
+.r select,.r input{font:inherit;font-size:14px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.r input:not([type=range]){width:auto;padding:6px 8px;border-radius:10px}
+.r input[type=number]{width:76px}
+.days{display:inline-flex;gap:3px}
+.days button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--slate);font-size:12px;font-weight:800;padding:0}
+.days button.on{background:var(--green);border-color:var(--green);color:#fff}
+.x{margin-left:auto;border:0;background:none;color:var(--slate);font-size:20px;line-height:1;padding:4px 8px}
+.x:hover{color:var(--err)}
+.bar2{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--slate);font-size:13px}
+.chart{width:100%;height:190px;display:block;margin-top:8px}
+.chart .grid line{stroke:var(--line)}
+.chart text{fill:var(--slate);font-size:11px;font-family:'Nunito Sans',sans-serif}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--slate);font-weight:700}
+.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:6px}
+summary{cursor:pointer;font-weight:800;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--navy);padding:8px 0}
+.chk{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-weight:700;font-size:14px}
+.chk input{width:18px;height:18px;accent-color:var(--green)}
+dialog{max-height:calc(100vh - 32px)}
+dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 @media (max-width:640px){header .chip{display:none}.brand h1{font-size:20px}.in .v{font-size:26px}.wrap{padding:0 16px}}
 </style>
 </head>
 <body>
 <div class="off-banner">Connection to the device lost, retrying…</div>
 <header><div class="wrap">
-  <img class="mark" src="/static/mark.png" alt="Campo Alegro">
-  <div class="brand"><small>Campo Alegro · Opta</small><h1 class="serif" id="name">Opta</h1></div>
+  <img class="mark" src="/static/mark.svg" alt="Campo Alegro">
+  <div class="brand"><small>Campo Alegro · Land Automation</small><h1 class="serif" id="name">Opta</h1></div>
   <div class="sp"></div>
   <span class="chip" id="net"><span class="dot" id="netdot"></span><span id="nettxt">…</span></span>
   <button class="btn pri" id="setbtn">Settings</button>
@@ -111,6 +139,27 @@ footer{text-align:center;color:var(--slate);font-size:13px;padding:28px 0}
 
   <div class="eyebrow">— Inputs — <span class="sp"></span><span class="chip">USER button <span class="lamp" id="btn"></span></span></div>
   <div class="grid ins" id="ins"></div>
+
+  <div class="eyebrow">— Automation — <span class="sp"></span><span class="chip" id="clock">clock not set</span></div>
+  <div class="two">
+    <div class="card"><h3 class="serif">Schedules</h3>
+      <p class="hint">Switch an output on and off at set times. Manual changes in between are kept.</p>
+      <div class="rows" id="scheds"></div>
+      <div class="bar2"><button class="btn" id="addsched">Add schedule</button><span class="sp"></span><button class="btn pri" id="savesched">Save</button></div>
+    </div>
+    <div class="card"><h3 class="serif">Rules</h3>
+      <p class="hint">Let an input drive an output, even with no network.</p>
+      <div class="rows" id="rules"></div>
+      <div class="bar2"><button class="btn" id="addrule">Add rule</button><span class="sp"></span><button class="btn pri" id="saverule">Save</button></div>
+    </div>
+  </div>
+
+  <div class="eyebrow">— Last 24 hours — <span class="sp"></span><select id="hsel" class="chip"></select></div>
+  <div class="card">
+    <div class="legend"><span><i style="background:var(--gold)"></i><span id="hname">Input 1</span> (V)</span><span><i style="background:var(--green)"></i>Outputs on</span></div>
+    <svg class="chart" id="chart" viewBox="0 0 800 190" preserveAspectRatio="none" role="img" aria-label="Input voltage history"></svg>
+    <div class="muted" id="hinfo"></div>
+  </div>
 
   <div class="card sim" id="sim">
     <div class="eyebrow" style="margin:0 0 8px">— Simulator —</div>
@@ -130,13 +179,17 @@ footer{text-align:center;color:var(--slate);font-size:13px;padding:28px 0}
       <div class="kv"><span>Sessions</span><span id="opcs">0</span></div>
       <div class="kv"><span>Nodes</span><span><code>ns=1;s=Relay1..4</code> <code>Input1..8</code></span></div>
     </div>
+    <div class="card"><h3 class="serif">Modbus</h3><div id="mb"></div></div>
+    <div class="card"><h3 class="serif">MQTT</h3><div id="mq"></div></div>
+    <div class="card"><h3 class="serif">Bluetooth &amp; network</h3><div id="bt"></div></div>
+    <div class="card" id="expcard" style="display:none"><h3 class="serif">Expansions</h3><div id="exp"></div></div>
     <div class="card"><h3 class="serif">REST API</h3>
       <div class="kv"><span>All I/O</span><span><code>GET /api/io</code></span></div>
       <pre id="curl"></pre>
     </div>
   </div>
 </div></section>
-<footer>Campo Alegro · Arduino Opta controller</footer>
+<footer>Campo Alegro Land Automation · Arduino Opta controller</footer>
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
   <h3 class="serif">Settings</h3>
@@ -145,6 +198,31 @@ footer{text-align:center;color:var(--slate);font-size:13px;padding:28px 0}
   <label>Input names</label><div class="row2" id="inn"></div>
   <label>Digital ON threshold (volts)</label><input name="input_threshold" type="number" step="0.1" min="0" max="24">
   <label>REST API key (blank = keep current)</label><input name="api_key" type="password" autocomplete="off">
+  <details><summary>Counters</summary>
+    <p class="hint">Each input counts pulses. Set what one pulse is worth, e.g. 0.2 mm for a rain gauge.</p>
+    <div class="row2" id="cs"></div>
+    <label>Save counts to flash every (minutes, 0 = never)</label><input name="counter_save_minutes" type="number" min="0" max="10080">
+  </details>
+  <details><summary>Time &amp; network</summary>
+    <label>Time zone (minutes from UTC)</label><input name="tz_offset" type="number" min="-720" max="840" step="15">
+    <label class="chk"><input type="checkbox" name="ethernet"> Ethernet (DHCP)</label>
+    <label class="chk"><input type="checkbox" name="ble"> Bluetooth LE</label>
+    <label class="chk"><input type="checkbox" name="watchdog"> Hardware watchdog</label>
+  </details>
+  <details><summary>Modbus</summary>
+    <label class="chk"><input type="checkbox" name="mb_tcp"> Modbus TCP server</label>
+    <div class="row2"><div><label>TCP port</label><input name="mb_port" type="number" min="1" max="65535"></div><div><label>Unit id</label><input name="mb_unit" type="number" min="1" max="247"></div></div>
+    <label class="chk"><input type="checkbox" name="mb_rtu"> Modbus RTU on RS-485</label>
+    <div class="row2"><div><label>Baud rate</label><select name="mb_baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
+    <div><label>Parity</label><select name="mb_parity"><option value="E">Even</option><option value="N">None</option><option value="O">Odd</option></select></div></div>
+  </details>
+  <details><summary>MQTT</summary>
+    <label class="chk"><input type="checkbox" name="mq_enabled"> Publish to an MQTT broker</label>
+    <div class="row2"><div><label>Broker host</label><input name="mq_host" placeholder="192.168.1.10"></div><div><label>Port</label><input name="mq_port" type="number" min="1" max="65535"></div></div>
+    <div class="row2"><div><label>User</label><input name="mq_user" autocomplete="off"></div><div><label>Password</label><input name="mq_password" type="password" autocomplete="off"></div></div>
+    <label>Topic prefix</label><input name="mq_prefix">
+    <label class="chk"><input type="checkbox" name="mq_discovery"> Home Assistant discovery</label>
+  </details>
   <div class="acts">
     <a class="btn" href="/setup" style="margin-right:auto">WiFi setup</a>
     <button class="btn" value="cancel" formnovalidate>Cancel</button>
@@ -171,16 +249,17 @@ function renderOuts(o){
   o.forEach((x,i)=>{const c=el.children[i];c.classList.toggle('on',x.state);c.setAttribute('aria-checked',x.state);c.setAttribute('aria-label',x.name);c.querySelector('.t').textContent=x.name;c.querySelector('.s').textContent=x.state?'ON':'OFF'})}
 function renderIns(a){
   const el=$('#ins');
-  if(el.children.length!==a.length)el.innerHTML=a.map(x=>`<div class="card in"><div class="top"><span class="t"></span><span class="lamp"></span></div><div class="v serif"></div><div class="bar"><i></i></div></div>`).join('');
+  if(el.children.length!==a.length)el.innerHTML=a.map(x=>`<div class="card in"><div class="top"><span class="t"></span><span class="lamp"></span></div><div class="v serif"></div><div class="bar"><i></i></div><div class="cnt"><span>Count</span><b></b></div></div>`).join('');
   a.forEach((x,i)=>{const c=el.children[i];c.querySelector('.t').textContent=`I${x.id} · ${x.name}`;c.querySelector('.lamp').classList.toggle('on',x.state);
-    c.querySelector('.v').innerHTML=(x.voltage>10.5?'&gt;10':x.voltage.toFixed(2))+' <small>V</small>';c.querySelector('.bar i').style.width=Math.min(100,x.voltage*10)+'%'})}
+    c.querySelector('.v').innerHTML=(x.voltage>10.5?'&gt;10':x.voltage.toFixed(2))+' <small>V</small>';c.querySelector('.bar i').style.width=Math.min(100,x.voltage*10)+'%';
+    const k=ioState&&ioState.counters&&ioState.counters[i];if(k)c.querySelector('.cnt b').textContent=(k.unit?(+k.value.toFixed(3))+' '+k.unit:k.count)})}
 async function toggle(id){
   const cur=ioState.outputs[id-1];cur.state=!cur.state;renderOuts(ioState.outputs);busy++;
   try{ioState.outputs[id-1]=await api('/api/outputs/'+id,'PUT',{state:cur.state})}catch(e){cur.state=!cur.state;toast('Failed: '+e.message)}
   busy--;renderOuts(ioState.outputs)}
 $('#alloff').onclick=async()=>{try{ioState.outputs=await api('/api/outputs','PUT',{states:[false,false,false,false]});renderOuts(ioState.outputs)}catch(e){toast('Failed: '+e.message)}};
 async function poll(){
-  if(!document.hidden&&!busy){try{const r=await api('/api/io');ioState=r;renderOuts(r.outputs);renderIns(r.inputs);$('#btn').classList.toggle('on',r.button);document.body.classList.remove('offline')}catch(e){document.body.classList.add('offline')}}
+  if(!document.hidden&&!busy){try{const r=await api('/api/io');ioState=r;if(!hsel.options.length)fillSel(r.inputs);renderOuts(r.outputs);renderIns(r.inputs);$('#btn').classList.toggle('on',r.button);document.body.classList.remove('offline')}catch(e){document.body.classList.add('offline')}}
   setTimeout(poll,500)}
 function fmtUp(s){const d=s/86400|0,h=s/3600%24|0,m=s/60%60|0;return (d?d+'d ':'')+(h?h+'h ':'')+m+'m'}
 function setupSim(){
@@ -195,15 +274,16 @@ function setupSim(){
   hold.onpointerup=hold.onpointercancel=()=>press(false)}
 async function status(){
   try{const s=await api('/api/status'),d=s.device,n=s.network;
-    $('#name').textContent=d.name;document.title=d.name+' · Opta I/O · Campo Alegro';
-    const ok=n.mode==='sta';$('#netdot').className='dot '+(ok?'ok':'bad');
-    $('#nettxt').textContent=ok?`${n.ssid} · ${n.ip}${n.rssi!=null?' · '+n.rssi+' dBm':''}`:n.mode==='portal'?'Setup mode · '+n.ssid:n.mode;
+    $('#name').textContent=d.name;document.title=d.name+' · Opta I/O · Campo Alegro Land Automation';
+    const eth=n.ethernet&&n.ethernet.link,ok=n.mode==='sta'||eth;$('#netdot').className='dot '+(ok?'ok':'bad');
+    $('#nettxt').textContent=eth?`Ethernet · ${n.ethernet.ip}`:n.mode==='sta'?`${n.ssid} · ${n.ip}${n.rssi!=null?' · '+n.rssi+' dBm':''}`:n.mode==='portal'?'Setup mode · '+n.ssid:n.mode;
     $('#opc').textContent=d.simulated?`opc.tcp://${location.hostname}:${s.opcua.url.split(':').pop()}`:s.opcua.url;
     $('#opcs').textContent=s.opcua.sessions;$('#opcauth').textContent=s.opcua.auth;
     const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`;
     $('#dev').innerHTML=kv('Hostname',d.name)+kv('IP address',n.ip)+kv('Uptime',fmtUp(d.uptime))+kv('Firmware',d.version+(d.simulated?' (emulator)':''))+kv('MicroPython',d.micropython)+kv('Free memory',d.mem_free==null?'–':(d.mem_free/1024).toFixed(0)+' KB');
     const host=location.host,auth=s.auth_required?' -H "X-API-Key: …"':'';
     $('#curl').textContent=`curl http://${host}/api/io\ncurl -X PUT${auth} -d '{"state":true}' \\\n  http://${host}/api/outputs/1`;
+    renderServices(s.services,n);
     if(d.simulated)setupSim();
   }catch(e){}
   setTimeout(status,5000)}
@@ -213,14 +293,65 @@ $('#setbtn').onclick=async()=>{
   f.api_key.placeholder=cfg.api_key?'set':'not set';
   $('#rn').innerHTML=cfg.relay_names.map((n,i)=>`<input data-r="${i}" maxlength="32" value="${esc(n)}">`).join('');
   $('#inn').innerHTML=cfg.input_names.map((n,i)=>`<input data-in="${i}" maxlength="32" value="${esc(n)}">`).join('');
+  $('#cs').innerHTML=cfg.input_names.map((n,i)=>`<div style="display:flex;gap:6px;align-items:center"><span class="muted" style="width:20px;font-weight:800">I${i+1}</span><input data-cs="${i}" type="number" step="any" title="${esc(n)}: per pulse" value="${cfg.counter_scale[i]}"><input data-cu="${i}" maxlength="8" placeholder="unit" value="${esc(cfg.counter_unit[i])}"></div>`).join('');
+  f.counter_save_minutes.value=cfg.counter_save_minutes;f.tz_offset.value=cfg.tz_offset;
+  f.ethernet.checked=cfg.ethernet;f.ble.checked=cfg.ble.enabled;f.watchdog.checked=cfg.watchdog;
+  const m=cfg.modbus;f.mb_tcp.checked=m.tcp;f.mb_port.value=m.port;f.mb_unit.value=m.unit;f.mb_rtu.checked=m.rtu;f.mb_baud.value=m.baud;f.mb_parity.value=m.parity;
+  const q=cfg.mqtt;f.mq_enabled.checked=q.enabled;f.mq_host.value=q.host;f.mq_port.value=q.port;f.mq_user.value=q.user;f.mq_password.value='';f.mq_password.placeholder=q.password?'set':'';f.mq_prefix.value=q.prefix;f.mq_discovery.checked=q.discovery;
   $('#dlg').showModal()};
 $('#dlg').addEventListener('close',async()=>{
   if($('#dlg').returnValue!=='save')return;const f=$('#form');
   const body={hostname:f.hostname.value.trim()||'opta',input_threshold:+f.input_threshold.value,
     relay_names:[...document.querySelectorAll('[data-r]')].map(x=>x.value),input_names:[...document.querySelectorAll('[data-in]')].map(x=>x.value)};
   if(f.api_key.value)body.api_key=f.api_key.value;
-  try{await api('/api/config','PUT',body);if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
-poll();status();
+  body.counter_scale=[...document.querySelectorAll('[data-cs]')].map(x=>+x.value||1);body.counter_unit=[...document.querySelectorAll('[data-cu]')].map(x=>x.value.trim());
+  body.counter_save_minutes=+f.counter_save_minutes.value;body.tz_offset=+f.tz_offset.value;body.ethernet=f.ethernet.checked;body.watchdog=f.watchdog.checked;body.ble={enabled:f.ble.checked};
+  body.modbus={tcp:f.mb_tcp.checked,port:+f.mb_port.value,unit:+f.mb_unit.value,rtu:f.mb_rtu.checked,baud:+f.mb_baud.value,parity:f.mb_parity.value};
+  body.mqtt={enabled:f.mq_enabled.checked,host:f.mq_host.value.trim(),port:+f.mq_port.value,user:f.mq_user.value,prefix:f.mq_prefix.value.trim()||'opta',discovery:f.mq_discovery.checked};
+  if(f.mq_password.value)body.mqtt.password=f.mq_password.value;
+  try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm('Some changes take effect after a restart. Restart the Opta now?'))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
+const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+function renderServices(v,n){if(!v)return;
+  const m=v.modbus,q=v.mqtt,b=v.ble,on=x=>x?'on':'off';
+  $('#mb').innerHTML=kv('TCP',m.tcp?`<code>${esc(location.hostname)}:${m.port}</code> · unit ${m.unit}`:'off')+kv('RS-485 RTU',m.rtu?`${m.baud} baud ${m.parity}81${m.rtu_active?'':' (not active)'}`:'off')+kv('Requests',m.requests)+kv('Map','coils 0–3 relays · inputs 0–7 · IR 0–7 mV, 8–23 counters');
+  $('#mq').innerHTML=q.enabled?kv('Broker',esc(q.broker||'–'))+kv('Status',q.connected?'connected':esc(q.last_error||'connecting…'))+kv('Topics',`<code>${esc(q.base_topic)}/…</code>`)+kv('Messages',q.published):kv('Status','off')+'<p class="muted">Turn it on in Settings › MQTT. Home Assistant finds the Opta automatically.</p>';
+  $('#bt').innerHTML=kv('Bluetooth',b.available?(b.active?`advertising as ${esc(b.name)} · ${b.connections} connected`:esc(b.last_error||'off')):'not available here')+kv('Ethernet',n.ethernet?(n.ethernet.link?n.ethernet.ip:(n.ethernet.enabled?'no cable':'off')):'–')+kv('WiFi',n.mode==='sta'?esc(n.ssid):n.mode)+kv('Watchdog',on(v.watchdog));
+  const a=v.automation;$('#clock').textContent=a.clock_set?'Opta time '+a.time:'clock not set';
+  if(v.expansions){$('#expcard').style.display='';api('/api/expansions').then(e=>{$('#exp').innerHTML=e.items.map(x=>kv(`${x.id}. ${esc(x.name)}`,x.type==='digital'?'inputs '+(x.inputs>>>0).toString(2).padStart(16,'0'):'raw '+(x.raw||[]).join(' '))).join('')}).catch(()=>{})}}
+/* automation */
+let auto=null;const DAYS='MTWTFSS';
+const opt=(n,p,sel)=>[...Array(n)].map((_,i)=>`<option value="${i+1}"${sel==i+1?' selected':''}>${p}${i+1}</option>`).join('');
+function schedRow(s){return `<div class="r" data-k="s"><select data-f="relay">${opt(4,'Q',s.relay)}</select> on <input type="time" data-f="on" value="${s.on}"> off <input type="time" data-f="off" value="${s.off}">
+  <span class="days">${[...DAYS].map((d,i)=>`<button type="button" class="${!s.days.length||s.days.includes(i)?'on':''}" data-d="${i}" aria-label="day ${i}">${d}</button>`).join('')}</span><button class="x" type="button" aria-label="Remove">×</button></div>`}
+function ruleRow(r){const modes={follow:'follows',invert:'inverts',toggle:'toggles',pulse:'pulses'};
+  return `<div class="r" data-k="r">When <select data-f="input">${opt(8,'I',r.input)}</select> is on (&gt;<input type="number" step="0.1" data-f="threshold" placeholder="${cfg?cfg.input_threshold:5}" value="${r.threshold??''}"> V), <select data-f="mode">${Object.entries(modes).map(([k,v])=>`<option value="${k}"${r.mode===k?' selected':''}>${v}</option>`).join('')}</select>
+  <select data-f="relay">${opt(4,'Q',r.relay)}</select><span data-p ${r.mode==='pulse'?'':'hidden'}>for <input type="number" min="0.1" step="0.1" data-f="seconds" value="${r.seconds||5}"> s</span><button class="x" type="button" aria-label="Remove">×</button></div>`}
+function renderAuto(){$('#scheds').innerHTML=auto.schedules.map(schedRow).join('')||'<p class="muted">No schedules yet.</p>';$('#rules').innerHTML=auto.rules.map(ruleRow).join('')||'<p class="muted">No rules yet.</p>'}
+async function loadAuto(){try{auto=await api('/api/automation');renderAuto()}catch(e){}}
+function readRows(sel){return [...document.querySelectorAll(sel+' .r')].map(r=>{const o={};r.querySelectorAll('[data-f]').forEach(x=>{if(x.value!=='')o[x.dataset.f]=x.type==='number'||x.tagName==='SELECT'&&x.dataset.f!=='mode'?+x.value:x.value});
+  const d=r.querySelectorAll('.days button');if(d.length){o.days=[...d].filter(b=>b.classList.contains('on')).map(b=>+b.dataset.d);if(o.days.length===7)o.days=[]}if(o.mode!=='pulse')delete o.seconds;return o})}
+document.addEventListener('click',e=>{const t=e.target;if(t.matches('.days button'))t.classList.toggle('on');if(t.matches('.r .x'))t.closest('.r').remove()});
+document.addEventListener('change',e=>{if(e.target.dataset.f==='mode')e.target.closest('.r').querySelector('[data-p]').hidden=e.target.value!=='pulse'});
+$('#addsched').onclick=()=>{auto.schedules=readRows('#scheds');auto.schedules.push({relay:1,on:'06:00',off:'07:00',days:[]});renderAuto()};
+$('#addrule').onclick=()=>{auto.rules=readRows('#rules');auto.rules.push({input:1,relay:1,mode:'follow'});renderAuto()};
+$('#savesched').onclick=async()=>{try{auto.schedules=await api('/api/schedules','PUT',readRows('#scheds'));renderAuto();toast('Schedules saved')}catch(e){toast('Failed: '+e.message)}};
+$('#saverule').onclick=async()=>{try{auto.rules=await api('/api/rules','PUT',readRows('#rules'));renderAuto();toast('Rules saved')}catch(e){toast('Failed: '+e.message)}};
+/* history chart */
+const hsel=$('#hsel');let hist=null;
+function fillSel(ins){hsel.innerHTML=ins.map((x,i)=>`<option value="${i}">I${i+1} · ${esc(x.name)}</option>`).join('')}
+hsel.onchange=()=>drawChart();
+async function loadHist(){try{hist=await api('/api/history');drawChart()}catch(e){}setTimeout(loadHist,60000)}
+function drawChart(){if(!hist)return;const i=+hsel.value||0,v=hist.voltages[i],n=v.length,W=800,H=190,T=10,B=160;
+  $('#hname').textContent=hsel.options[i]?hsel.options[i].text:'Input';
+  if(n<2){$('#chart').innerHTML=`<text x="400" y="95" text-anchor="middle">Collecting data…</text>`;$('#hinfo').textContent='';return}
+  const mx=Math.max(1,...v)*1.1,x=k=>(k/(n-1))*W,y=val=>B-(val/mx)*(B-T);
+  let g='<g class="grid">';for(let k=0;k<=4;k++){const yy=T+(B-T)*k/4;g+=`<line x1="0" x2="${W}" y1="${yy}" y2="${yy}"/><text x="4" y="${yy-3}">${(mx*(1-k/4)).toFixed(1)}</text>`}g+='</g>';
+  const bars=hist.relays.map((m,k)=>m?`<rect x="${x(k)}" y="${B+8}" width="${Math.max(1,W/n)}" height="${4*Math.min(4,[...m.toString(2)].filter(c=>c==='1').length)}" fill="var(--green)"/>`:'').join('');
+  const pts=v.map((val,k)=>x(k).toFixed(1)+','+y(val).toFixed(1)).join(' ');
+  $('#chart').innerHTML=g+`<polygon points="0,${B} ${pts} ${W},${B}" fill="var(--gold)" opacity=".15"/><polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`+bars;
+  const t0=new Date(hist.t[0]*1000),t1=new Date(hist.t[n-1]*1000),f=d=>d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  $('#hinfo').textContent=`${f(t0)} – ${f(t1)} · ${n} samples every ${hist.step>=60?hist.step/60+' min':hist.step+' s'} · min ${Math.min(...v).toFixed(2)} V · max ${Math.max(...v).toFixed(2)} V`}
+poll();status();loadAuto();loadHist();
 </script>
 </body>
 </html>

@@ -46,12 +46,12 @@ $(MPY):
 
 sim: $(MPY)
 	@mkdir -p $(SIM_DIR)
-	@test -f $(SIM_DIR)/config.json || echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353,"wifi":{"ssid":"SimNet","password":"sim"}}' > $(SIM_DIR)/config.json
+	@test -f $(SIM_DIR)/config.json || echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353,"modbus":{"port":1502},"wifi":{"ssid":"SimNet","password":"sim"}}' > $(SIM_DIR)/config.json
 	cd src && OPTA_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
 
 sim-portal: $(MPY)
 	@mkdir -p $(SIM_DIR)
-	@echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353}' > $(SIM_DIR)/config.json
+	@echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353,"modbus":{"port":1502}}' > $(SIM_DIR)/config.json
 	cd src && OPTA_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
 
 test: $(PY) $(MPY)

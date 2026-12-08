@@ -72,6 +72,17 @@ def test_pages_and_cors(device):
     assert b"Connect your Opta" in body
     st, hdrs, body = device.request("OPTIONS", "/api/outputs/1", raw=True)
     assert st == 204 and "PUT" in hdrs["Access-Control-Allow-Methods"]
-    assert device.get("/favicon.ico", raw=True)[1]["Content-Type"] == "image/png"
-    assert device.get("/static/logo.png", raw=True)[0] == 200
+    assert device.get("/favicon.ico", raw=True)[1]["Content-Type"] == "image/svg+xml"
+    st, hdrs, body = device.get("/static/logo.svg", raw=True)
+    assert st == 200 and b"LAND AUTOMATION" in body  # plain for clients without gzip
+
+
+def test_gzip_pages(device):
+    import gzip
+
+    st, hdrs, body = device.get("/", raw=True, headers={"Accept-Encoding": "gzip, deflate"})
+    assert st == 200
+    if hdrs.get("Content-Encoding") == "gzip":  # firmware tree: pages stored compressed
+        body = gzip.decompress(body)
+    assert b"Opta I/O" in body
     assert device.get("/static/..%2Fmain.py", raw=True)[0] == 404

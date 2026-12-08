@@ -1,5 +1,6 @@
 # Frozen modules for the OPTA_IO firmware (stock ARDUINO_OPTA manifest
-# minus Bluetooth/RPC, plus this project's app).
+# minus the M4 RPC, plus this project's app). Bluetooth uses the built-in
+# `bluetooth` module directly (no aioble needed).
 include("$(PORT_DIR)/boards/manifest.py")
 
 require("bundle-networking")

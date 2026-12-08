@@ -27,13 +27,31 @@ except ImportError:
     ASSETS = None  # emulator / file deploy: serve from www/
 
 
-def _www(name, cache=False):
-    if ASSETS is not None:
-        if name not in ASSETS:
-            raise HTTPError(404)
-        ctype, body = ASSETS[name]
-        return Response(body, 200, ctype, {"Cache-Control": "max-age=300" if cache else "no-store"})
-    return File(WWW + "/" + name, cache=cache)
+def _gunzip(body):
+    import io
+    import deflate
+
+    with deflate.DeflateIO(io.BytesIO(body), deflate.GZIP) as f:
+        return f.read()
+
+
+def _www(req, name, cache=False):
+    if ASSETS is None:
+        return File(WWW + "/" + name, cache=cache)
+    if name not in ASSETS:
+        raise HTTPError(404)
+    ctype, gz, body = ASSETS[name]
+    hdrs = {"Cache-Control": "max-age=300" if cache else "no-store"}
+    if gz:
+        hdrs["Vary"] = "Accept-Encoding"
+        if "gzip" in req.headers.get("accept-encoding", ""):
+            hdrs["Content-Encoding"] = "gzip"
+        else:
+            try:
+                body = _gunzip(body)
+            except Exception:  # no deflate module: every browser takes gzip anyway
+                hdrs["Content-Encoding"] = "gzip"
+    return Response(body, 200, ctype, hdrs)
 
 
 def _index(raw, count):
@@ -44,6 +62,9 @@ def _index(raw, count):
     if not 1 <= i <= count:
         raise HTTPError(404, "index out of range 1..%d" % count)
     return i - 1
+
+
+_SKIP = object()
 
 
 def _parse_state(value, current):
@@ -118,26 +139,26 @@ def build_server(app):
     # -- pages --------------------------------------------------------
     @srv.route("GET", "/")
     def index(req):
-        return _www("portal.html" if app.wifi.mode == "portal" else "index.html")
+        return _www(req, "portal.html" if app.wifi.mode == "portal" else "index.html")
 
     @srv.route("GET", "/dashboard")
     def dashboard(req):
-        return _www("index.html")
+        return _www(req, "index.html")
 
     @srv.route("GET", "/setup")
     def setup(req):
-        return _www("portal.html")
+        return _www(req, "portal.html")
 
     @srv.route("GET", "/favicon.ico")
     def favicon(req):
-        return _www("mark.png", cache=True)
+        return _www(req, "mark.svg", cache=True)
 
     @srv.route("GET", "/static/<name>")
     def static(req):
         name = req.params["name"]
         if "/" in name or name.startswith("."):
             raise HTTPError(404)
-        return _www(name, cache=True)
+        return _www(req, name, cache=True)
 
     # -- status -------------------------------------------------------
     @srv.route("GET", "/api/status")
@@ -152,7 +173,33 @@ def build_server(app):
                 "auth": "username" if cfg["opcua_user"] else "anonymous",
             },
             "auth_required": bool(cfg["api_key"]),
+            "services": services(),
         }
+
+    def services():
+        mb = cfg["modbus"]
+        return {
+            "mqtt": app.mqtt.status(),
+            "modbus": {
+                "tcp": mb["tcp"],
+                "port": mb["port"],
+                "unit": mb["unit"],
+                "clients": app.modbus_tcp.clients if app.modbus_tcp else 0,
+                "rtu": mb["rtu"],
+                "rtu_active": app.modbus_rtu is not None and app.modbus_rtu.uart is not None,
+                "baud": mb["baud"],
+                "parity": mb["parity"],
+                "requests": app.modbus.requests,
+            },
+            "ble": app.ble.status(),
+            "automation": app.auto.status(),
+            "expansions": len(app.expansions.items),
+            "watchdog": app.wdt is not None,
+        }
+
+    @srv.route("GET", "/api/services")
+    def get_services(req):
+        return services()
 
     @srv.route("GET", "/api/io")
     def all_io(req):
@@ -161,6 +208,7 @@ def build_server(app):
             "inputs": inputs(),
             "button": io.button(),
             "uptime": app.uptime(),
+            "counters": [app.metrics.counter(i) for i in range(NUM_INPUTS)],
         }
 
     # -- outputs ------------------------------------------------------
@@ -184,7 +232,7 @@ def build_server(app):
             value = req.query.get("state")
         if value is None:
             raise HTTPError(400, "missing 'state'")
-        io.set_relay(i, _parse_state(value, io.get_relay(i)))
+        app.set_relay(i, _parse_state(value, io.get_relay(i)))
         return output(i)
 
     srv.route("PUT", "/api/outputs/<n>")(set_output)
@@ -198,7 +246,7 @@ def build_server(app):
             raise HTTPError(400, "expected {'states': [..up to %d values..]}" % NUM_RELAYS)
         new = [_parse_state(v, io.get_relay(i)) if v is not None else io.get_relay(i) for i, v in enumerate(states)]
         for i, s in enumerate(new):
-            io.set_relay(i, s)
+            app.set_relay(i, s)
         return [output(i) for i in range(NUM_RELAYS)]
 
     srv.route("PUT", "/api/outputs")(set_outputs)
@@ -213,6 +261,77 @@ def build_server(app):
     def get_input(req):
         return inp(_index(req.params["n"], NUM_INPUTS))
 
+    # -- counters & history -------------------------------------------
+    @srv.route("GET", "/api/counters")
+    def get_counters(req):
+        return [dict(app.metrics.counter(i), id=i + 1, name=cfg["input_names"][i]) for i in range(NUM_INPUTS)]
+
+    @srv.route("PUT", "/api/counters/<n>")
+    def set_counter(req):
+        require_key(req)
+        i = _index(req.params["n"], NUM_INPUTS)
+        body = req.json()
+        app.metrics.reset(i, int(body.get("count", 0)) if isinstance(body, dict) else 0)
+        app.mqtt.notify("counter:%d" % i)
+        return app.metrics.counter(i)
+
+    @srv.route("POST", "/api/counters/reset")
+    def reset_counters(req):
+        require_key(req)
+        app.metrics.reset()
+        for i in range(NUM_INPUTS):
+            app.mqtt.notify("counter:%d" % i)
+        return get_counters(req)
+
+    @srv.route("GET", "/api/history")
+    def history(req):
+        return app.metrics.history()
+
+    # -- automation ---------------------------------------------------
+    @srv.route("GET", "/api/automation")
+    def get_automation(req):
+        st = app.auto.status()
+        st["tz_offset"] = cfg["tz_offset"]
+        st["schedules"] = cfg["schedules"]
+        st["rules"] = cfg["rules"]
+        return st
+
+    def put_list(key, validate):
+        def handler(req):
+            require_key(req)
+            try:
+                cfg[key] = validate(req.json())
+            except (ValueError, KeyError, TypeError) as e:
+                raise HTTPError(400, str(e))
+            config.save(cfg)
+            app.auto.reset()
+            return cfg[key]
+
+        return handler
+
+    from .automation import validate_schedules, validate_rules
+
+    srv.route("PUT", "/api/schedules")(put_list("schedules", validate_schedules))
+    srv.route("PUT", "/api/rules")(put_list("rules", validate_rules))
+
+    # -- expansions ---------------------------------------------------
+    @srv.route("GET", "/api/expansions")
+    def get_expansions(req):
+        return {"items": app.expansions.list(), "error": app.expansions.error}
+
+    @srv.route("PUT", "/api/expansions/<n>")
+    def set_expansion(req):
+        require_key(req)
+        k = _index(req.params["n"], len(app.expansions.items) or 1)
+        if k >= len(app.expansions.items):
+            raise HTTPError(404, "no expansion %d" % (k + 1))
+        body = req.json()
+        try:
+            app.expansions.set_digital(k, body.get("outputs", 0))
+        except ValueError as e:
+            raise HTTPError(400, str(e))
+        return app.expansions.list()[k]
+
     # -- configuration ------------------------------------------------
     @srv.route("GET", "/api/config")
     def get_config(req):
@@ -224,23 +343,76 @@ def build_server(app):
         body = req.json()
         if not isinstance(body, dict):
             raise HTTPError(400, "expected an object")
+        restart = False
         for k, v in body.items():
             if k not in config.EDITABLE:
                 raise HTTPError(400, "unknown or read-only key: %s" % k)
-            if k in ("relay_names", "input_names"):
-                n = NUM_RELAYS if k == "relay_names" else NUM_INPUTS
-                if not isinstance(v, list) or len(v) != n:
-                    raise HTTPError(400, "%s needs %d names" % (k, n))
-                v = [str(x)[:32] for x in v]
-            elif k == "input_threshold":
-                v = float(v)
-            elif k in ("portal_timeout", "connect_timeout"):
-                v = int(v)
-            else:
-                v = str(v)
+            try:
+                v = _clean(k, v)
+            except HTTPError:
+                raise
+            except Exception as e:
+                raise HTTPError(400, "%s: %s" % (k, e))
+            if v is _SKIP:
+                continue
+            if k in ("modbus", "ble", "ethernet", "watchdog") and cfg[k] != v:
+                restart = True
             cfg[k] = v
         config.save(cfg)
-        return config.public(cfg)
+        if "mqtt" in body:
+            app.mqtt.restart()
+        if "schedules" in body or "rules" in body:
+            app.auto.reset()
+        out = config.public(cfg)
+        out["restart_required"] = restart
+        return out
+
+    def _clean(k, v):
+        if k in ("relay_names", "input_names"):
+            n = NUM_RELAYS if k == "relay_names" else NUM_INPUTS
+            if not isinstance(v, list) or len(v) != n:
+                raise HTTPError(400, "%s needs %d names" % (k, n))
+            return [str(x)[:32] for x in v]
+        if k == "input_threshold":
+            return float(v)
+        if k in ("portal_timeout", "connect_timeout", "tz_offset", "counter_save_minutes"):
+            return int(v)
+        if k in ("watchdog", "ethernet"):
+            return bool(v)
+        if k == "counter_scale":
+            if not isinstance(v, list) or len(v) != NUM_INPUTS:
+                raise HTTPError(400, "counter_scale needs %d numbers" % NUM_INPUTS)
+            return [float(x) for x in v]
+        if k == "counter_unit":
+            if not isinstance(v, list) or len(v) != NUM_INPUTS:
+                raise HTTPError(400, "counter_unit needs %d strings" % NUM_INPUTS)
+            return [str(x)[:8] for x in v]
+        if k == "schedules":
+            from .automation import validate_schedules
+
+            return validate_schedules(v)
+        if k == "rules":
+            from .automation import validate_rules
+
+            return validate_rules(v)
+        if k in ("modbus", "mqtt", "ble"):
+            if not isinstance(v, dict):
+                raise HTTPError(400, "%s must be an object" % k)
+            cur = dict(cfg[k])
+            for kk, vv in v.items():
+                if kk not in cur:
+                    raise HTTPError(400, "unknown key %s.%s" % (k, kk))
+                if kk == "password" and isinstance(vv, bool):
+                    continue  # the UI echoes the "is set" flag: keep the stored one
+                old = cur[kk]
+                cur[kk] = bool(vv) if isinstance(old, bool) else int(vv) if isinstance(old, int) else str(vv)[:64]
+            if k == "modbus":
+                if cur["parity"] not in ("N", "E", "O"):
+                    raise HTTPError(400, "modbus.parity must be N, E or O")
+                if not 1 <= cur["unit"] <= 247:
+                    raise HTTPError(400, "modbus.unit must be 1..247")
+            return cur
+        return str(v)
 
     # -- wifi ---------------------------------------------------------
     @srv.route("GET", "/api/wifi/scan")
@@ -268,9 +440,7 @@ def build_server(app):
 
         async def later():
             await asyncio.sleep(1)
-            from .core import _reset
-
-            _reset()
+            app.reboot()
 
         asyncio.create_task(later())
         return {"ok": True}

@@ -40,12 +40,14 @@ def free_port(kind=socket.SOCK_STREAM):
 
 
 class Device:
-    def __init__(self, **cfg):
+    def __init__(self, _env=None, **cfg):
         self.dir = tempfile.mkdtemp(prefix="opta-sim-")
         self.http_port = free_port()
         self.opcua_port = free_port()
         self.dns_port = free_port(socket.SOCK_DGRAM)
+        self.modbus_port = free_port()
         conf = {
+            "modbus": {"tcp": True, "port": self.modbus_port, "rtu": False, "baud": 19200, "parity": "E", "unit": 1},
             "http_port": self.http_port,
             "opcua_port": self.opcua_port,
             "dns_port": self.dns_port,
@@ -58,7 +60,8 @@ class Device:
             json.dump(conf, f)
         self.log_path = os.path.join(self.dir, "device.log")
         self.log = open(self.log_path, "w")
-        env = dict(os.environ, OPTA_CONFIG=self.config_path, MICROPYPATH=SRC + ":.frozen")
+        env = dict(os.environ, OPTA_CONFIG=self.config_path, MICROPYPATH=SRC + ":.frozen", OPTA_HISTORY_STEP="1")
+        env.update(_env or {})
         self.proc = subprocess.Popen(
             [interpreter(), "main.py"], cwd=SRC, env=env, stdout=self.log, stderr=subprocess.STDOUT
         )
@@ -135,8 +138,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def device_factory():
     devs = []
 
-    def make(**cfg):
-        d = Device(**cfg)
+    def make(_env=None, **cfg):
+        d = Device(_env, **cfg)
         devs.append(d)
         return d
 

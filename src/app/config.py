@@ -28,6 +28,34 @@ DEFAULTS = {
     "input_threshold": 5.0,  # volts above which an input reads as ON
     "relay_names": ["Relay 1", "Relay 2", "Relay 3", "Relay 4"],
     "input_names": ["Input %d" % i for i in range(1, 9)],
+    # Reset the board if the app stops responding (hardware watchdog).
+    "watchdog": True,
+    # Wired Ethernet: DHCP when a cable is plugged in. With a link the
+    # portal isn't needed even if WiFi was never set up.
+    "ethernet": True,
+    # Minutes from UTC for schedules (e.g. -480 for PST, 60 for CET).
+    "tz_offset": 0,
+    # Pulse counters on the inputs: saved to flash every N minutes
+    # (the internal flash wears out; keep this coarse). 0 = never.
+    "counter_save_minutes": 360,
+    "counter_scale": [1.0] * 8,  # units per pulse (e.g. 0.2 mm per rain-gauge tip)
+    "counter_unit": [""] * 8,
+    "modbus": {"tcp": True, "port": 502, "rtu": False, "baud": 19200, "parity": "E", "unit": 1},
+    "mqtt": {
+        "enabled": False,
+        "host": "",
+        "port": 1883,
+        "user": "",
+        "password": "",
+        "prefix": "opta",  # topics: <prefix>/<hostname>/...
+        "discovery": True,  # Home Assistant MQTT discovery
+        "interval": 60,  # seconds between full state publishes
+    },
+    "ble": {"enabled": True},
+    # [{"relay": 1, "on": "06:30", "off": "07:15", "days": [0, 1, 2, 3, 4]}]  (0 = Monday)
+    "schedules": [],
+    # [{"input": 1, "relay": 2, "mode": "follow|invert|toggle|pulse", "seconds": 5, "threshold": 5.0}]
+    "rules": [],
 }
 
 # Keys the REST API may change via PUT /api/config.
@@ -41,6 +69,17 @@ EDITABLE = (
     "input_names",
     "portal_timeout",
     "connect_timeout",
+    "watchdog",
+    "ethernet",
+    "tz_offset",
+    "counter_save_minutes",
+    "counter_scale",
+    "counter_unit",
+    "modbus",
+    "mqtt",
+    "ble",
+    "schedules",
+    "rules",
 )
 
 
@@ -86,5 +125,8 @@ def public(cfg):
         out[k] = cfg[k]
     out["api_key"] = bool(cfg["api_key"])
     out["opcua_password"] = bool(cfg["opcua_password"])
+    mq = dict(cfg["mqtt"])
+    mq["password"] = bool(mq["password"])
+    out["mqtt"] = mq
     out["wifi_ssid"] = cfg["wifi"]["ssid"]
     return out

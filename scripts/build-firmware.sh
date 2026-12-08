@@ -63,11 +63,15 @@ EOF
 sed -i '1i #include "py/mpconfig.h"\n#if !MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE' "$BOARD/bdev.c"
 echo '#endif' >> "$BOARD/bdev.c"
 MK="$BOARD/mpconfigboard.mk"
-sed -i 's/^MICROPY_PY_BLUETOOTH = 1/MICROPY_PY_BLUETOOTH = 0/; s/^MICROPY_BLUETOOTH_NIMBLE = 1/MICROPY_BLUETOOTH_NIMBLE = 0/' "$MK"
+# Bluetooth stays (NimBLE); the M4 core RPC (OpenAMP) isn't used: drop it for space.
+sed -i 's/^MICROPY_PY_OPENAMP = 1/MICROPY_PY_OPENAMP = 0/; s/^MICROPY_PY_OPENAMP_REMOTEPROC = 1/MICROPY_PY_OPENAMP_REMOTEPROC = 0/' "$MK"
 cp board/manifest.py board/opta_boot.py "$BOARD/"
 cp -r build/stage/app "$BOARD/app"
 
-echo ">> compiling firmware (a few minutes the first time)"
+echo ">> compiling firmware (a few minutes)"
+# Always a clean build: dependency files written through Docker's file
+# sharing sometimes end up truncated, which breaks incremental builds.
+rm -rf "$ROOT/build/fw"
 make -s -C "$MP/ports/stm32" BOARD=OPTA_IO BOARD_DIR="$BOARD" BUILD="$ROOT/build/fw" -j"$JOBS" \
   MICROPY_MANIFEST_ARDUINO_LIB_DIR="$MP/lib/arduino-lib" >/dev/null
 
