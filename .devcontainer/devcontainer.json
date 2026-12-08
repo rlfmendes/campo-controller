@@ -12,7 +12,7 @@
 		"--device=/run/udev"
 	],
 
-	// Installs arduino-cli, dfu-util, the Python test tools, and builds the
+	// Installs dfu-util, the Python test tools, and builds the
 	// MicroPython unix-port emulator at the version in MICROPYTHON_VERSION.
 	"postCreateCommand": "bash .devcontainer/setup.sh",
 
@@ -22,7 +22,6 @@
 	"customizations": {
 		"vscode": {
 			"extensions": [
-				"vscode-arduino.vscode-arduino-community",
 				"anthropic.claude-code",
 				"ms-python.python"
 			],

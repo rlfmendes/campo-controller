@@ -643,18 +643,18 @@ class OPCUAServer:
         return srv
 
     # ---- descriptions --------------------------------------------------
-    def _enc_app_desc(self, e):
+    def _enc_app_desc(self, e, url=None):
         e.string(self.app_uri())
         e.string("urn:arduino:opta")
         e.ltext("Arduino Opta (%s)" % self.app.cfg["hostname"])
         e.u32(0)  # Server
         e.string(None)
         e.string(None)
-        e.array([self.url()], e.string)
+        e.array([url or self.url()], e.string)
 
     def _enc_endpoint(self, e, url):
         e.string(url)
-        self._enc_app_desc(e)
+        self._enc_app_desc(e, url)
         e.bytestring(None)  # certificate
         e.u32(1)  # MessageSecurityMode None
         e.string(POLICY_NONE)
@@ -866,18 +866,22 @@ class Channel:
             await self.send_msg(req_id, res[0], res[1])
 
     # ---- discovery -----------------------------------------------------
+    def url(self):
+        u = self.endpoint_url or ''
+        return u if u.startswith('opc.tcp://') else self.srv.url()
+
     async def find_servers(self, d, s, rid, h):
         e = Enc()
         e.response_header(h)
         e.i32(1)
-        self.srv._enc_app_desc(e)
+        self.srv._enc_app_desc(e, self.url())
         return 425, e.b
 
     async def get_endpoints(self, d, s, rid, h):
         e = Enc()
         e.response_header(h)
         e.i32(1)
-        self.srv._enc_endpoint(e, self.srv.url())
+        self.srv._enc_endpoint(e, self.url())
         return 431, e.b
 
     # ---- session -------------------------------------------------------
@@ -904,7 +908,7 @@ class Channel:
         e.bytestring(bytes(32))  # server nonce
         e.bytestring(None)  # certificate
         e.i32(1)
-        self.srv._enc_endpoint(e, self.srv.url())
+        self.srv._enc_endpoint(e, self.url())
         e.i32(0)  # software certificates
         e.string(None)  # signature algorithm
         e.bytestring(None)

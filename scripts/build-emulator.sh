@@ -5,11 +5,12 @@
 #   scripts/build-emulator.sh            # version from ./MICROPYTHON_VERSION
 #   scripts/build-emulator.sh v1.29.0
 #
-# Output: .tools/micropython and .tools/mpy-cross
+# Output: .tools/<os>-<arch>/micropython and mpy-cross (separate builds for
+# the Mac host and the Linux devcontainer, which share this folder)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${1:-$(tr -d '[:space:]' < "$ROOT/MICROPYTHON_VERSION")}"
-TOOLS="$ROOT/.tools"
+TOOLS="$ROOT/.tools/$(uname -s)-$(uname -m)"
 SRC="$TOOLS/micropython-src"
 mkdir -p "$TOOLS"
 

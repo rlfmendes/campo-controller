@@ -2,7 +2,7 @@
 from . import config
 from .compat import asyncio
 from .hw import NUM_RELAYS, NUM_INPUTS
-from .http import Server, File, HTTPError, redirect
+from .http import Server, File, HTTPError, Response, redirect
 
 WWW = "www"  # relative to the firmware root (cwd)
 
@@ -21,8 +21,19 @@ CAPTIVE_PROBES = (
 )
 
 
-def _www(name):
-    return File(WWW + "/" + name, cache=False)
+try:
+    from .assets import FILES as ASSETS  # frozen firmware: pages built in
+except ImportError:
+    ASSETS = None  # emulator / file deploy: serve from www/
+
+
+def _www(name, cache=False):
+    if ASSETS is not None:
+        if name not in ASSETS:
+            raise HTTPError(404)
+        ctype, body = ASSETS[name]
+        return Response(body, 200, ctype, {"Cache-Control": "max-age=300" if cache else "no-store"})
+    return File(WWW + "/" + name, cache=cache)
 
 
 def _index(raw, count):
@@ -83,8 +94,6 @@ def build_server(app):
     # -- captive portal hook -----------------------------------------
     def before(req):
         if req.method == "OPTIONS":
-            from .http import Response
-
             return Response(
                 b"",
                 204,
@@ -121,7 +130,14 @@ def build_server(app):
 
     @srv.route("GET", "/favicon.ico")
     def favicon(req):
-        return _www("favicon.svg")
+        return _www("mark.png", cache=True)
+
+    @srv.route("GET", "/static/<name>")
+    def static(req):
+        name = req.params["name"]
+        if "/" in name or name.startswith("."):
+            raise HTTPError(404)
+        return _www(name, cache=True)
 
     # -- status -------------------------------------------------------
     @srv.route("GET", "/api/status")
