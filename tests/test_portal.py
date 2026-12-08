@@ -21,11 +21,11 @@ def test_unconfigured_device_starts_portal(device_factory):
     st, s = dev.get("/api/status")
     assert s["network"]["mode"] == "portal"
     assert s["portal_reason"] == "not_configured"
-    assert s["network"]["ssid"].startswith("Opta-")
+    assert s["network"]["ssid"].startswith("CampoController-")
     st, hdrs, body = dev.get("/", raw=True)
-    assert b"Connect your Opta" in body
+    assert b"Connect your Campo Controller" in body
     # the dashboard stays reachable in setup mode
-    assert b"Opta I/O" in dev.get("/dashboard", raw=True)[2]
+    assert b"Campo Controller" in dev.get("/dashboard", raw=True)[2]
     assert len(dev.get("/api/wifi/scan")[1]) > 0
 
 

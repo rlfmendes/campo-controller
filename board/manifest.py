@@ -1,4 +1,4 @@
-# Frozen modules for the OPTA_IO firmware (stock ARDUINO_OPTA manifest
+# Frozen modules for the CAMPO_CONTROLLER firmware (stock ARDUINO_OPTA manifest
 # minus the M4 RPC, plus this project's app). Bluetooth uses the built-in
 # `bluetooth` module directly (no aioble needed).
 include("$(PORT_DIR)/boards/manifest.py")

@@ -1,6 +1,6 @@
 // For format details, see https://aka.ms/devcontainer.json.
 {
-	"name": "Opta MicroPython",
+	"name": "Campo Controller (Arduino Opta)",
 	"image": "mcr.microsoft.com/devcontainers/base:noble",
 
 	// USB access to the Opta (flashing / deploying). Works on Linux hosts;

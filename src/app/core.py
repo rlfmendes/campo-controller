@@ -15,7 +15,7 @@ from .expansion import Expansions
 from .leds import Leds
 from .modbus import ModbusMap, ModbusTCP, ModbusRTU
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 LONG_PRESS_MS = 5000
 SAMPLE_MS = 50  # input sampling period (pulse counting up to ~10 Hz)
 WDT_MS = 16000
@@ -250,7 +250,7 @@ class App:
         from .web import build_server
         from .opcua import OPCUAServer
 
-        print("opta: firmware", VERSION, "simulated" if self.sim else "")
+        print("campo-controller: firmware", VERSION, "simulated" if self.sim else "")
         asyncio.create_task(self.leds.run())  # running light while starting
         forced = ""
         if file_exists(config.PORTAL_FLAG):

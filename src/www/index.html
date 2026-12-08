@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Opta I/O · Campo Alegro Land Automation</title>
+<title>Campo Controller · Campo Alegro Land Automation</title>
 <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
@@ -146,7 +146,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
 <div class="off-banner">Connection to the device lost, retrying…</div>
 <header><div class="wrap">
   <img class="mark" src="/static/mark.svg" alt="Campo Alegro">
-  <div class="brand"><small>Campo Alegro · Land Automation</small><h1 class="serif" id="name">Opta</h1></div>
+  <div class="brand"><small>Campo Alegro · Land Automation</small><h1 class="serif" id="name">Campo Controller</h1></div>
   <div class="sp"></div>
   <span class="chip" id="net"><span class="dot" id="netdot"></span><span id="nettxt">…</span></span>
   <button class="btn pri" id="setbtn">Settings</button>
@@ -156,7 +156,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
   <div class="eyebrow">— Front panel — <span class="sp"></span><button class="btn" id="ident" title="Blink all six LEDs for 10 s">Identify</button></div>
   <div class="card">
     <div class="panel">
-      <div class="face" aria-label="Opta front LEDs">
+      <div class="face" aria-label="Front LEDs">
         <div class="lg"><span class="led" id="l-reset"></span><span class="bt"></span>Reset</div>
         <div class="lg"><span class="led b" id="l-user"></span><span class="bt"></span>User</div>
         <div class="qrow" id="l-q"><div class="lg"><span class="led g"></span>1</div><div class="lg"><span class="led g"></span>2</div><div class="lg"><span class="led g"></span>3</div><div class="lg"><span class="led g"></span>4</div></div>
@@ -169,7 +169,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
         <tr><td><span class="led g lit fast"></span></td><td>Reset LED blinking green: joining WiFi</td></tr>
         <tr><td><span class="led r lit"></span></td><td>Reset LED red: no network</td></tr>
         <tr><td><span class="led r lit fast"></span></td><td>Reset LED blinking red fast: the app hit an error and restarts in 5 s</td></tr>
-        <tr><td><span class="led b lit blink"></span></td><td>User LED blinking blue: setup mode. Join the <code>Opta-XXXX</code> WiFi to configure</td></tr>
+        <tr><td><span class="led b lit blink"></span></td><td>User LED blinking blue: setup mode. Join the <code>CampoController-XXXX</code> WiFi to configure</td></tr>
         <tr><td><span class="led b lit"></span></td><td>User LED blue: USER button held. LEDs 1–4 fill up; at 4 (5 s) the setup portal opens</td></tr>
         <tr><td><span class="led b lit"></span></td><td>User LED short flash: a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth)</td></tr>
         <tr><td><span class="led g lit"></span><span class="led g lit"></span></td><td>LEDs 1–4: relay states. Running light while starting up; all blinking with the other LEDs = Identify</td></tr>
@@ -232,7 +232,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
     </div>
   </div>
 </div></section>
-<footer>Campo Alegro Land Automation · Arduino Opta controller</footer>
+<footer>Campo Controller · Campo Alegro Land Automation · runs on Arduino Opta</footer>
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
   <h3 class="serif">Settings</h3>
@@ -317,7 +317,7 @@ function setupSim(){
   hold.onpointerup=hold.onpointercancel=()=>press(false)}
 async function status(){
   try{const s=await api('/api/status'),d=s.device,n=s.network;
-    $('#name').textContent=d.name;document.title=d.name+' · Opta I/O · Campo Alegro Land Automation';
+    $('#name').textContent=d.name;document.title=d.name+' · Campo Controller · Campo Alegro Land Automation';
     const eth=n.ethernet&&n.ethernet.link,ok=n.mode==='sta'||eth;$('#netdot').className='dot '+(ok?'ok':'bad');
     $('#nettxt').textContent=eth?`Ethernet · ${n.ethernet.ip}`:n.mode==='sta'?`${n.ssid} · ${n.ip}${n.rssi!=null?' · '+n.rssi+' dBm':''}`:n.mode==='portal'?'Setup mode · '+n.ssid:n.mode;
     $('#opc').textContent=d.simulated?`opc.tcp://${location.hostname}:${s.opcua.url.split(':').pop()}`:s.opcua.url;
@@ -353,13 +353,13 @@ $('#setbtn').onclick=async()=>{
   $('#dlg').showModal()};
 $('#dlg').addEventListener('close',async()=>{
   if($('#dlg').returnValue!=='save')return;const f=$('#form');
-  const body={hostname:f.hostname.value.trim()||'opta',input_threshold:+f.input_threshold.value,
+  const body={hostname:f.hostname.value.trim()||'campo-controller',input_threshold:+f.input_threshold.value,
     relay_names:[...document.querySelectorAll('[data-r]')].map(x=>x.value),input_names:[...document.querySelectorAll('[data-in]')].map(x=>x.value)};
   if(f.api_key.value)body.api_key=f.api_key.value;
   body.counter_scale=[...document.querySelectorAll('[data-cs]')].map(x=>+x.value||1);body.counter_unit=[...document.querySelectorAll('[data-cu]')].map(x=>x.value.trim());
   body.counter_save_minutes=+f.counter_save_minutes.value;body.tz_offset=+f.tz_offset.value;body.ethernet=f.ethernet.checked;body.watchdog=f.watchdog.checked;body.ble={enabled:f.ble.checked};
   body.modbus={tcp:f.mb_tcp.checked,port:+f.mb_port.value,unit:+f.mb_unit.value,rtu:f.mb_rtu.checked,baud:+f.mb_baud.value,parity:f.mb_parity.value};
-  body.mqtt={enabled:f.mq_enabled.checked,host:f.mq_host.value.trim(),port:+f.mq_port.value,user:f.mq_user.value,prefix:f.mq_prefix.value.trim()||'opta',discovery:f.mq_discovery.checked};
+  body.mqtt={enabled:f.mq_enabled.checked,host:f.mq_host.value.trim(),port:+f.mq_port.value,user:f.mq_user.value,prefix:f.mq_prefix.value.trim()||'campo',discovery:f.mq_discovery.checked};
   if(f.mq_password.value)body.mqtt.password=f.mq_password.value;
   try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm('Some changes take effect after a restart. Restart the Opta now?'))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
 function renderLeds(l){
@@ -377,7 +377,7 @@ function renderServices(v,n){if(!v)return;
   $('#mb').innerHTML=kv('TCP',m.tcp?`<code>${esc(location.hostname)}:${m.port}</code> · unit ${m.unit}`:'off')+kv('RS-485 RTU',m.rtu?`${m.baud} baud ${m.parity}81${m.rtu_active?'':' (not active)'}`:'off')+kv('Requests',m.requests)+kv('Map','coils 0–3 relays · inputs 0–7 · IR 0–7 mV, 8–23 counters');
   $('#mq').innerHTML=q.enabled?kv('Broker',esc(q.broker||'–'))+kv('Status',q.connected?'connected':esc(q.last_error||'connecting…'))+kv('Topics',`<code>${esc(q.base_topic)}/…</code>`)+kv('Messages',q.published):kv('Status','off')+'<p class="muted">Turn it on in Settings › MQTT. Home Assistant finds the Opta automatically.</p>';
   $('#bt').innerHTML=kv('Bluetooth',b.available?(b.active?`advertising as ${esc(b.name)} · ${b.connections} connected`:esc(b.last_error||'off')):'not available here')+kv('Ethernet',n.ethernet?(n.ethernet.link?n.ethernet.ip:(n.ethernet.enabled?'no cable':'off')):'–')+kv('WiFi',n.mode==='sta'?esc(n.ssid):n.mode)+kv('Watchdog',on(v.watchdog));
-  const a=v.automation;$('#clock').textContent=a.clock_set?'Opta time '+a.time:'clock not set';
+  const a=v.automation;$('#clock').textContent=a.clock_set?'Device time '+a.time:'clock not set';
   if(v.expansions){$('#expcard').style.display='';api('/api/expansions').then(e=>{$('#exp').innerHTML=e.items.map(x=>kv(`${x.id}. ${esc(x.name)}`,x.type==='digital'?'inputs '+(x.inputs>>>0).toString(2).padStart(16,'0'):'raw '+(x.raw||[]).join(' '))).join('')}).catch(()=>{})}}
 /* automation */
 let auto=null;const DAYS='MTWTFSS';

@@ -11,7 +11,7 @@ export PATH := $(CURDIR)/$(VENV)/bin:$(PATH)
 MPREMOTE  := $(if $(wildcard $(VENV)/bin/mpremote),$(VENV)/bin/mpremote,mpremote)
 
 VERSION_PIN := $(shell tr -d '[:space:]' < MICROPYTHON_VERSION)
-FIRMWARE  := firmware/OPTA_IO-$(VERSION_PIN).dfu
+FIRMWARE  := firmware/CAMPO_CONTROLLER-$(VERSION_PIN).dfu
 
 .PHONY: help venv emulator sim sim-portal test test-stage test-cpython firmware flash deploy upgrade \
         repl flash-test firmware-latest firmware-version clean

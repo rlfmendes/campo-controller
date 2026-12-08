@@ -22,14 +22,14 @@ def test_browse_tree(device):
     async def go():
         async with Client(device.opcua_url) as c:
             names = [(await n.read_browse_name()).Name for n in await c.nodes.objects.get_children()]
-            assert names == ["Server", "Opta"]
-            opta = await c.nodes.objects.get_child(["1:Opta"])
+            assert names == ["Server", "CampoController"]
+            opta = await c.nodes.objects.get_child(["1:CampoController"])
             kids = sorted([(await n.read_browse_name()).Name for n in await opta.get_children()])
             assert kids == ["Inputs", "Outputs", "Uptime", "UserButton"]
             outs = await opta.get_child(["1:Outputs"])
             assert len(await outs.get_children()) == 4
             ns = await c.get_namespace_array()
-            assert ns[1] == "urn:arduino:opta"
+            assert ns[1] == "urn:campoalegro:campo-controller"
             assert await c.nodes.server_state.read_value() == 0
 
     run(go())

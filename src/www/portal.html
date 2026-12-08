@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect your Opta · Campo Alegro Land Automation</title>
+<title>Connect your Campo Controller · Campo Alegro Land Automation</title>
 <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
 <style>
@@ -57,7 +57,7 @@ summary{cursor:pointer;color:var(--slate);font-size:14px;font-weight:700;margin-
   <div class="head">
     <img class="logo" src="/static/logo.svg" alt="Campo Alegro">
     <div class="eyebrow">— WiFi setup —</div>
-    <h1 class="serif">Connect your Opta</h1>
+    <h1 class="serif">Connect your Campo Controller</h1>
     <div class="sub" id="dev">Choose the network this controller should join.</div>
   </div>
   <div class="card">
@@ -115,7 +115,7 @@ $('#f').onsubmit=async e=>{
   try{const r=await fetch('/api/wifi',{method:'POST',headers:h,body:JSON.stringify(body)});const j=await r.json();
     if(!r.ok)throw new Error(j.error||r.statusText);
     $('#setup').style.display='none';$('#done').style.display='block';$('#donemsg').textContent=j.message;$('#dssid').textContent=body.ssid;
-    const url='http://'+(j.hostname||'opta')+'.local';$('#dlink').textContent=url;$('#dlink').href=url;
+    const url='http://'+(j.hostname||'campo-controller')+'.local';$('#dlink').textContent=url;$('#dlink').href=url;
   }catch(err){b.disabled=false;b.textContent='Connect';$('#note').textContent='Failed: '+err.message;$('#note').style.display='block'}};
 scan(false);
 </script>

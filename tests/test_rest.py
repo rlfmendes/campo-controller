@@ -67,9 +67,9 @@ def test_status(device):
 
 def test_pages_and_cors(device):
     st, hdrs, body = device.get("/", raw=True)
-    assert st == 200 and b"Opta I/O" in body and hdrs["Content-Type"].startswith("text/html")
+    assert st == 200 and b"Campo Controller" in body and hdrs["Content-Type"].startswith("text/html")
     st, hdrs, body = device.get("/setup", raw=True)
-    assert b"Connect your Opta" in body
+    assert b"Connect your Campo Controller" in body
     st, hdrs, body = device.request("OPTIONS", "/api/outputs/1", raw=True)
     assert st == 204 and "PUT" in hdrs["Access-Control-Allow-Methods"]
     assert device.get("/favicon.ico", raw=True)[1]["Content-Type"] == "image/svg+xml"
@@ -84,5 +84,5 @@ def test_gzip_pages(device):
     assert st == 200
     if hdrs.get("Content-Encoding") == "gzip":  # firmware tree: pages stored compressed
         body = gzip.decompress(body)
-    assert b"Opta I/O" in body
+    assert b"Campo Controller" in body
     assert device.get("/static/..%2Fmain.py", raw=True)[0] == 404

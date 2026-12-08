@@ -17,7 +17,7 @@ import struct
 from .compat import asyncio, ticks_ms, ticks_diff, unix_time
 from .hw import NUM_RELAYS, NUM_INPUTS
 
-NS_URI = "urn:arduino:opta"
+NS_URI = "urn:campoalegro:campo-controller"
 POLICY_NONE = "http://opcfoundation.org/UA/SecurityPolicy#None"
 TRANSPORT = "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary"
 RECV_BUF = 65536
@@ -525,9 +525,9 @@ def build_space(app):
         e.i64(start)
         e.i64(now_dt())
         e.i32(0)  # Running
-        e.string("urn:arduino:opta")  # BuildInfo.ProductUri
+        e.string("urn:campoalegro:campo-controller")  # BuildInfo.ProductUri
         e.string("Arduino")
-        e.string("Opta MicroPython OPC UA")
+        e.string("Campo Controller OPC UA")
         from .core import VERSION
 
         e.string(VERSION)
@@ -544,9 +544,9 @@ def build_space(app):
     sp.nodes[(0, 2256)].vtype = V_EXTOBJ
 
     # Opta device
-    obj((1, "Opta"), "Opta", (0, 85), typedef=BASE_OBJECT_TYPE, ns=1, desc="Arduino Opta PLC")
-    obj((1, "Outputs"), "Outputs", (1, "Opta"), ref=HAS_COMPONENT, ns=1)
-    obj((1, "Inputs"), "Inputs", (1, "Opta"), ref=HAS_COMPONENT, ns=1)
+    obj((1, "CampoController"), "CampoController", (0, 85), typedef=BASE_OBJECT_TYPE, ns=1, desc="Campo Controller on an Arduino Opta PLC")
+    obj((1, "Outputs"), "Outputs", (1, "CampoController"), ref=HAS_COMPONENT, ns=1)
+    obj((1, "Inputs"), "Inputs", (1, "CampoController"), ref=HAS_COMPONENT, ns=1)
 
     for i in range(NUM_RELAYS):
 
@@ -567,8 +567,8 @@ def build_space(app):
             lambda i=i: io.voltage(i), display=cfg["input_names"][i] + " (V)",
             desc="Voltage on input I%d" % (i + 1))
 
-    var((1, "UserButton"), "UserButton", (1, "Opta"), V_BOOL, io.button, desc="USER button pressed")
-    var((1, "Uptime"), "Uptime", (1, "Opta"), V_UINT32, app.uptime, desc="Seconds since boot")
+    var((1, "UserButton"), "UserButton", (1, "CampoController"), V_BOOL, io.button, desc="USER button pressed")
+    var((1, "Uptime"), "Uptime", (1, "CampoController"), V_UINT32, app.uptime, desc="Seconds since boot")
     return sp
 
 
@@ -628,7 +628,7 @@ class OPCUAServer:
         return self._ids
 
     def app_uri(self):
-        return "urn:arduino:opta:%s" % self.app.uid
+        return "urn:campoalegro:campo-controller:%s" % self.app.uid
 
     def url(self):
         return "opc.tcp://%s:%d" % (self.app.wifi.ip(), self.port)
@@ -645,7 +645,7 @@ class OPCUAServer:
     # ---- descriptions --------------------------------------------------
     def _enc_app_desc(self, e, url=None):
         e.string(self.app_uri())
-        e.string("urn:arduino:opta")
+        e.string("urn:campoalegro:campo-controller")
         e.ltext("Arduino Opta (%s)" % self.app.cfg["hostname"])
         e.u32(0)  # Server
         e.string(None)
