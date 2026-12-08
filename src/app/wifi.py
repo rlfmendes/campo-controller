@@ -29,7 +29,7 @@ class WiFi:
         self.mode = "off"  # off | connecting | sta | portal
         self.last_error = ""
         self.scan_cache = []
-        self.ap_ssid = cfg["ap"]["ssid"] or ("Opta-" + uid[-4:].upper())
+        self.ap_ssid = cfg["ap"]["ssid"] or ("CampoController-" + uid[-4:].upper())
         self.sta = self.ap = self.lan = None
         # The emulator can pretend a cable is plugged in (OPTA_SIM_ETHERNET=1).
         self.sim_lan = getenv("OPTA_SIM_ETHERNET", "") == "1"

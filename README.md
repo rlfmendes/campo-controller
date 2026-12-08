@@ -1,8 +1,8 @@
-# Opta I/O — Campo Alegro Land Automation firmware for the Arduino Opta WiFi
+# Campo Controller — Campo Alegro Land Automation firmware for the Arduino Opta WiFi
 
-MicroPython application for the **Arduino Opta WiFi** (AFX00002) PLC, a Campo Alegro Land Automation product:
+**Campo Controller** is a Campo Alegro Land Automation product: MicroPython firmware that turns an **Arduino Opta WiFi** (AFX00002) PLC into a connected field controller.
 
-- **WiFi setup portal**: a captive access point (`Opta-XXXX`) opens automatically when no WiFi is configured, when the saved network can't be joined, or when the **USER button is held for 5 seconds**. Phones and laptops get the setup page as a sign-in popup.
+- **WiFi setup portal**: a captive access point (`CampoController-XXXX`) opens automatically when no WiFi is configured, when the saved network can't be joined, or when the **USER button is held for 5 seconds**. Phones and laptops get the setup page as a sign-in popup.
 - **Web dashboard** (`http://<device-ip>/`) in the Campo Alegro design: toggle the 4 relays and watch the 8 inputs (voltage + digital state) live, in a light or dark theme. Works on phones.
 - **REST API** (JSON) for the same I/O, with an optional API key.
 - **OPC UA server** (`opc.tcp://<device-ip>:4840`) with browse, read, write and subscriptions. Tested with asyncua; written to work with UaExpert, Node-RED, Ignition and similar clients.
@@ -25,7 +25,7 @@ The six LEDs on the front report the status. The dashboard shows them live under
 | | green, blinking | joining WiFi |
 | | red, solid | no network |
 | | red, fast blinking | the app hit an error and restarts in 5 s |
-| USER (blue) | slow blink | setup mode: join the `Opta-XXXX` WiFi to configure |
+| USER (blue) | slow blink | setup mode: join the `CampoController-XXXX` WiFi to configure |
 | | solid | USER button held |
 | | short flash | a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth) |
 | 1–4 (green) | relay states | normally |
@@ -35,13 +35,13 @@ The six LEDs on the front report the status. The dashboard shows them live under
 
 ## Quick start
 
-The app is built into a custom MicroPython firmware (`OPTA_IO`), see [Firmware](#firmware) for why.
+The app is built into a custom MicroPython firmware (`CAMPO_CONTROLLER`), see [Firmware](#firmware) for why.
 
 ```bash
 make deploy   # build the firmware (in Docker if there's no ARM compiler) and flash it
 ```
 
-If the Opta is already running this firmware, `make flash` switches it to the bootloader over USB. Otherwise double-press its RESET button when asked (the green LED fades in and out). Then join the `Opta-XXXX` WiFi network from a phone. The setup page opens. Pick your network and enter its password. The device restarts and joins it. With an Ethernet cable plugged in, the dashboard is reachable right away and the WiFi step can be skipped. Open `http://opta.local` (mDNS, if your network supports it) or the IP address shown in your router.
+If the Opta is already running this firmware, `make flash` switches it to the bootloader over USB. Otherwise double-press its RESET button when asked (the green LED fades in and out). Then join the `CampoController-XXXX` WiFi network from a phone. The setup page opens. Pick your network and enter its password. The device restarts and joins it. With an Ethernet cable plugged in, the dashboard is reachable right away and the WiFi step can be skipped. Open `http://campo-controller.local` (mDNS, if your network supports it) or the IP address shown in your router.
 
 ## Development
 
@@ -80,10 +80,10 @@ Emulator builds live in `.tools/<os>-<arch>/`, so the Mac host and the Linux dev
 - **Web pages and logos stored gzip-compressed** (about 11 KB in total) and sent compressed; logos are SVG.
 - **No OpenAMP** (the M4 core RPC isn't used), to make room. Bluetooth (NimBLE) stays. About 1130 of 1280 KB used.
 
-Without `arm-none-eabi-gcc` the build runs in Docker (image `opta-fw-builder`, from [scripts/firmware.Dockerfile](scripts/firmware.Dockerfile)), so nothing gets installed on the host. The devcontainer has the compiler.
+Without `arm-none-eabi-gcc` the build runs in Docker (image `campo-controller-builder`, from [scripts/firmware.Dockerfile](scripts/firmware.Dockerfile)), so nothing gets installed on the host. The devcontainer has the compiler.
 
 ```bash
-make firmware        # -> firmware/OPTA_IO-<version>.dfu
+make firmware        # -> firmware/CAMPO_CONTROLLER-<version>.dfu
 make flash           # flash it (double-press RESET); settings on the Opta are kept
 make deploy          # both
 make test-stage      # tests against the firmware-shaped tree (pages from app/assets.py)
@@ -127,8 +127,8 @@ All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (o
 | `POST /api/reboot`           | restart |
 
 ```bash
-curl http://opta.local/api/io
-curl -X PUT -d '{"state":true}' http://opta.local/api/outputs/1
+curl http://campo-controller.local/api/io
+curl -X PUT -d '{"state":true}' http://campo-controller.local/api/outputs/1
 ```
 
 ## OPC UA
@@ -143,7 +143,7 @@ Endpoint `opc.tcp://<ip>:4840`, SecurityPolicy **None**. Anonymous by default. S
 | `ns=1;s=UserButton`                   | Boolean | read |
 | `ns=1;s=Uptime`                       | UInt32 (s) | read |
 
-Namespace 1 is `urn:arduino:opta`. Browse path: `Objects/Opta/{Outputs,Inputs}`. Display names follow the names set in the dashboard.
+Namespace 1 is `urn:campoalegro:campo-controller`. Browse path: `Objects/CampoController/{Outputs,Inputs}`. Display names follow the names set in the dashboard.
 
 ## Modbus
 
@@ -162,7 +162,7 @@ Function codes 1, 2, 3, 4, 5, 6, 15 and 16.
 
 ## MQTT and Home Assistant
 
-Settings › MQTT: broker host/port, user/password, topic prefix. Topics (`<base>` = `<prefix>/<hostname>`):
+Settings › MQTT: broker host/port, user/password, topic prefix. Topics (`<base>` = `<prefix>/<hostname>`, by default `campo/campo-controller`):
 
 | Topic | Payload |
 |-------|---------|
@@ -218,7 +218,7 @@ src/                 copied to the Opta's flash
   app/config.py      config.json handling
   www/               dashboard and setup portal pages (Campo Alegro design, SVG logos)
 tests/               pytest suite against the emulator (asyncua as OPC UA client)
-board/               OPTA_IO firmware: frozen-module manifest and boot hook
+board/               CAMPO_CONTROLLER firmware: frozen-module manifest and boot hook
 scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmware (flash), flash_test
 ```
 

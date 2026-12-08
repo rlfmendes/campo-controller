@@ -10,9 +10,9 @@ PATH = getenv("OPTA_CONFIG", "config.json")
 PORTAL_FLAG = (PATH.rsplit("/", 1)[0] + "/" if "/" in PATH else "") + "portal.flag"
 
 DEFAULTS = {
-    "hostname": "opta",
+    "hostname": "campo-controller",
     "wifi": {"ssid": "", "password": ""},
-    # Access point used by the setup portal. Empty ssid -> "Opta-XXXX".
+    # Access point used by the setup portal. Empty ssid -> "CampoController-XXXX".
     # Empty password -> open network (typical for captive portals).
     "ap": {"ssid": "", "password": ""},
     "connect_timeout": 20,  # seconds to wait for the WiFi join
@@ -47,7 +47,7 @@ DEFAULTS = {
         "port": 1883,
         "user": "",
         "password": "",
-        "prefix": "opta",  # topics: <prefix>/<hostname>/...
+        "prefix": "campo",  # topics: <prefix>/<hostname>/...
         "discovery": True,  # Home Assistant MQTT discovery
         "interval": 60,  # seconds between full state publishes
     },

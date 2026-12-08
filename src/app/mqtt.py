@@ -49,7 +49,7 @@ class MQTT:
 
     @property
     def base(self):
-        return "%s/%s" % (self.cfg["prefix"].strip("/") or "opta", self.app.cfg["hostname"])
+        return "%s/%s" % (self.cfg["prefix"].strip("/") or "campo", self.app.cfg["hostname"])
 
     def status(self):
         return {
@@ -116,7 +116,7 @@ class MQTT:
         r, w = await asyncio.open_connection(c["host"], c["port"])
         self._w = w
         flags = 0x02 | 0x04 | 0x20  # clean session, will flag, will retain (QoS 0)
-        payload = _str("opta-" + self.app.uid) + _str(self.base + "/status") + _str("offline")
+        payload = _str("campo-controller-" + self.app.uid) + _str(self.base + "/status") + _str("offline")
         if c["user"]:
             flags |= 0x80
             payload += _str(c["user"])
@@ -213,12 +213,12 @@ class MQTT:
 
     async def _discovery(self):
         app = self.app
-        uid = "opta_" + app.uid
+        uid = "campo_controller_" + app.uid
         dev = {
             "identifiers": [uid],
             "name": app.cfg["hostname"],
             "manufacturer": "Campo Alegro Land Automation",
-            "model": "Arduino Opta",
+            "model": "Campo Controller (Arduino Opta)",
             "sw_version": app.version,
         }
         avail = self.base + "/status"
