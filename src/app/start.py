@@ -19,8 +19,19 @@ def main():
         except (ImportError, AttributeError):
             raise e  # emulator / host: just crash
         sys.print_exception(e)
-        # On the device, reboot after a crash instead of sitting dead.
+        # On the device, reboot after a crash instead of sitting dead:
+        # red fast blink on the reset LED for 5 s first (see leds.py).
         import time
 
-        time.sleep(5)
+        try:
+            from machine import Pin
+
+            red, green, user = Pin("LEDR", Pin.OUT), Pin("LEDG", Pin.OUT), Pin("LEDB", Pin.OUT)
+            green.value(1)  # active low: off
+            user.value(1)
+            for k in range(25):
+                red.value(k % 2)
+                time.sleep(0.2)
+        except Exception:
+            time.sleep(5)
         reset()
