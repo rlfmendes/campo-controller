@@ -209,7 +209,25 @@ def build_server(app):
             "button": io.button(),
             "uptime": app.uptime(),
             "counters": [app.metrics.counter(i) for i in range(NUM_INPUTS)],
+            "leds": app.leds.state(),
         }
+
+    # -- front LEDs ---------------------------------------------------
+    @srv.route("GET", "/api/leds")
+    def get_leds(req):
+        return app.leds.state()
+
+    @srv.route("POST", "/api/identify")
+    def identify(req):
+        require_key(req)
+        body = req.json()
+        secs = body.get("seconds", 10) if isinstance(body, dict) else 10
+        try:
+            secs = max(0, min(120, float(secs)))
+        except (TypeError, ValueError):
+            raise HTTPError(400, "seconds must be a number")
+        app.leds.identify(secs)
+        return app.leds.state()
 
     # -- outputs ------------------------------------------------------
     @srv.route("GET", "/api/outputs")

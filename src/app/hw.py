@@ -1,5 +1,8 @@
-# Arduino Opta I/O: 4 relays (+ their LEDs), 8 inputs (0-10 V analog /
-# 24 V digital), the USER button and the RGB status LED.
+# Arduino Opta I/O: 4 relays, 8 inputs (0-10 V analog / 24 V digital),
+# the USER button and the six front LEDs:
+#   LEDs 1-4   green, above the relays (LED_RELAY1..4, active high)
+#   reset LED  red + green next to RESET (LEDR, LEDG, active low)
+#   USER LED   blue next to the USER button (LEDB, active low)
 #
 # On anything that is not an Opta (MicroPython unix port, CPython) a
 # simulated board is used so the whole firmware can run in the emulator.
@@ -21,25 +24,17 @@ except Exception:
     REAL = False
 
 
-class _SimLed:
-    def __init__(self):
-        self.on = False
-
-    def value(self, v=None):
-        if v is None:
-            return int(self.on)
-        self.on = bool(v)
-
-
 class IO:
     def __init__(self, cfg):
         self.cfg = cfg
         self.sim = not REAL
         self.relays = [False] * NUM_RELAYS
+        # What the six LEDs show right now (also used by the dashboard).
+        self.led_on = {"red": False, "green": False, "user": False, "q": [False] * NUM_RELAYS}
+        self.q_follow = True  # LEDs 1-4 mirror the relays (False during animations)
         if self.sim:
             self.sim_voltages = [0.0] * NUM_INPUTS
             self.sim_button = False
-            self._leds = {"r": _SimLed(), "g": _SimLed(), "b": _SimLed()}
             return
         self._relay_pins = [Pin("RELAY_%d" % (i + 1), Pin.OUT, value=0) for i in range(NUM_RELAYS)]
         self._relay_leds = [Pin("LED_RELAY%d" % (i + 1), Pin.OUT, value=0) for i in range(NUM_RELAYS)]
@@ -53,7 +48,7 @@ class IO:
                 self._inputs.append(("d", Pin(name, Pin.IN)))
         self._button = Pin("USER_BUTTON", Pin.IN, Pin.PULL_UP)
         self._leds = {}
-        for k, name in (("r", "LEDR"), ("g", "LEDG"), ("b", "LEDB")):
+        for k, name in (("red", "LEDR"), ("green", "LEDG"), ("user", "LEDB")):
             try:
                 self._leds[k] = Pin(name, Pin.OUT, value=1)  # active low -> off
             except Exception:
@@ -65,7 +60,8 @@ class IO:
         self.relays[idx] = state
         if not self.sim:
             self._relay_pins[idx].value(1 if state else 0)
-            self._relay_leds[idx].value(1 if state else 0)
+        if self.q_follow:
+            self.q_led(idx, state)
 
     def get_relay(self, idx):
         return self.relays[idx]
@@ -98,19 +94,26 @@ class IO:
             return self.sim_button
         return self._button.value() == 0  # pulled up, pressed = low
 
-    def led(self, color, on):
-        led = self._leds.get(color)
-        if led is None:
+    def led(self, name, on):
+        """name: red / green (reset LED) or user."""
+        on = bool(on)
+        if self.led_on[name] == on:
             return
-        if self.sim:
-            led.value(on)
-        else:
-            led.value(0 if on else 1)  # active low
+        self.led_on[name] = on
+        if not self.sim and name in self._leds:
+            self._leds[name].value(0 if on else 1)  # active low
 
-    def leds(self, r=False, g=False, b=False):
-        self.led("r", r)
-        self.led("g", g)
-        self.led("b", b)
+    def q_led(self, idx, on):
+        on = bool(on)
+        self.led_on["q"][idx] = on
+        if not self.sim:
+            self._relay_leds[idx].value(1 if on else 0)
+
+    def q_leds(self, states=None):
+        """Drive LEDs 1-4: a list of states, or None to mirror the relays again."""
+        self.q_follow = states is None
+        for i in range(NUM_RELAYS):
+            self.q_led(i, self.relays[i] if states is None else states[i])
 
 
 def unique_id():

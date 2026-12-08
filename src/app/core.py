@@ -12,6 +12,7 @@ from .automation import Automation
 from .mqtt import MQTT
 from .ble import BLE
 from .expansion import Expansions
+from .leds import Leds
 from .modbus import ModbusMap, ModbusTCP, ModbusRTU
 
 VERSION = "1.1.0"
@@ -51,6 +52,8 @@ class App:
         self.mqtt = MQTT(self)
         self.ble = BLE(self)
         self.expansions = Expansions(self)
+        self.leds = Leds(self)
+        self.time_synced = False
         self.modbus = ModbusMap(self)
         self.modbus_tcp = None
         self.modbus_rtu = None
@@ -65,6 +68,8 @@ class App:
         state = bool(state)
         changed = self.io.get_relay(i) != state
         self.io.set_relay(i, state)
+        if source != "auto":
+            self.leds.flash()
         if changed:
             self.mqtt.notify("relay:%d" % i)
             self.ble.update(inputs=False)
@@ -113,8 +118,14 @@ class App:
     # ---- modes ------------------------------------------------------
     async def connect_sta(self):
         w = self.cfg["wifi"]
-        print("wifi: joining", w["ssid"])
-        ok = await self.wifi.connect(w["ssid"], w["password"], self.cfg["connect_timeout"])
+        ok = False
+        for attempt in range(3):  # the CYW43 join is flaky right after boot
+            print("wifi: joining", w["ssid"], "(try %d)" % (attempt + 1) if attempt else "")
+            ok = await self.wifi.connect(w["ssid"], w["password"], self.cfg["connect_timeout"])
+            if ok or "status -3" in self.wifi.last_error:  # -3 = wrong password: don't retry
+                break
+            print("wifi:", self.wifi.last_error)
+            await asyncio.sleep(1)
         if ok:
             print("wifi: connected, ip", self.wifi.ip())
             self._sync_time()
@@ -125,14 +136,18 @@ class App:
         return ok
 
     def _sync_time(self):
+        """Set the clock over NTP; True when the clock is valid afterwards."""
         if self.sim:
-            return
+            return True
         try:
             import ntptime
 
             ntptime.settime()
+            self.time_synced = True
+            print("ntp: clock set")
         except Exception as e:
             print("ntp: failed:", e)
+        return self.time_synced
 
     def enter_portal(self, reason):
         print("portal: starting (%s)" % reason)
@@ -196,27 +211,16 @@ class App:
                 self.button_ms = 0
             await asyncio.sleep(0.05)
 
-    async def led_task(self):
-        n = 0
-        while True:
-            n += 1
-            mode = self.wifi.mode
-            if self.button_ms > 0:  # feedback while holding the button
-                self.io.leds(r=(n % 2 == 0) and self.button_ms > 2000, b=self.button_ms <= 2000)
-            elif mode == "portal":
-                self.io.leds(b=(n % 4) < 2)  # blue blink
-            elif mode == "connecting":
-                self.io.leds(g=n % 2 == 0)  # green fast blink
-            elif self.wifi.online():
-                self.io.leds(g=True)
-            else:
-                self.io.leds(r=True)
-            await asyncio.sleep(0.15)
-
     async def watchdog_task(self):
         """Reconnect lost WiFi; leave the portal again when it times out."""
+        ticks = 0
         while True:
             await asyncio.sleep(5)
+            ticks += 1
+            # The first NTP try right after joining often fails: retry every
+            # minute until it works, then every 12 h to correct drift.
+            if self.wifi.online() and (ticks % (8640 if self.time_synced else 12) == 0):
+                self._sync_time()
             mode = self.wifi.mode
             if mode == "sta" and not self.wifi.sta_connected():
                 print("wifi: link lost, reconnecting")
@@ -247,6 +251,7 @@ class App:
         from .opcua import OPCUAServer
 
         print("opta: firmware", VERSION, "simulated" if self.sim else "")
+        asyncio.create_task(self.leds.run())  # running light while starting
         forced = ""
         if file_exists(config.PORTAL_FLAG):
             forced = "button"
@@ -277,10 +282,10 @@ class App:
         await self.start_services()
 
         asyncio.create_task(self.button_task())
-        asyncio.create_task(self.led_task())
         asyncio.create_task(self.watchdog_task())
         asyncio.create_task(self.io_task())
         self.start_wdt()
+        self.leds.starting = False
         while True:
             await asyncio.sleep(3600)
 

@@ -15,15 +15,23 @@ MicroPython application for the **Arduino Opta WiFi** (AFX00002) PLC, a Campo Al
 - **Hardware watchdog**, and support for **Opta expansion modules** (digital and analog).
 - **Emulator**: the firmware runs unchanged on MicroPython's unix port with simulated I/O, so everything is tested without hardware.
 
-## Status LED
+## Front LEDs
 
-| LED                      | Meaning                               |
-|--------------------------|---------------------------------------|
-| green, solid             | connected (WiFi or Ethernet)          |
-| green, blinking          | joining WiFi                          |
-| blue, blinking           | setup portal active                   |
-| blue → red while holding | USER button held (portal at 5 s)      |
-| red                      | WiFi lost / not connected             |
+The six LEDs on the front report the status. The dashboard shows them live under **Front panel**, with an **Identify** button that blinks all six for 10 s so you can find the Opta in a cabinet (`POST /api/identify`, state in `GET /api/leds`).
+
+| LED | Shows | Meaning |
+|-----|-------|---------|
+| Reset (green/red) | green, solid | online: WiFi joined or Ethernet cable connected |
+| | green, blinking | joining WiFi |
+| | red, solid | no network |
+| | red, fast blinking | the app hit an error and restarts in 5 s |
+| USER (blue) | slow blink | setup mode: join the `Opta-XXXX` WiFi to configure |
+| | solid | USER button held |
+| | short flash | a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth) |
+| 1–4 (green) | relay states | normally |
+| | running light | starting up |
+| | filling 1 → 4 | USER button held; at 4 (5 s) the setup portal opens |
+| | all blinking with the others | Identify |
 
 ## Quick start
 
@@ -204,6 +212,7 @@ src/                 copied to the Opta's flash
   app/mqtt.py        MQTT client + Home Assistant discovery
   app/ble.py         Bluetooth LE GATT service
   app/automation.py  schedules and rules
+  app/leds.py        status codes on the front LEDs
   app/metrics.py     pulse counters and 24 h history
   app/expansion.py   Opta expansion modules
   app/config.py      config.json handling
@@ -219,4 +228,4 @@ scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmw
 - Outputs start OFF after every boot.
 - The setup portal retries the saved WiFi every `portal_timeout` seconds (default 600) if nobody is using it, so a router outage at power-up doesn't strand the device.
 - The emulator can pretend an Ethernet cable is plugged in: `OPTA_SIM_ETHERNET=1 make sim`. `OPTA_HISTORY_STEP=5` records history every 5 s instead of 5 min.
-- Checked on a physical Opta WiFi: boot, setup portal, storage, and the startup of Modbus TCP, Bluetooth advertising and the watchdog. Relays, inputs, the WiFi join, Ethernet, RS-485, MQTT against a real broker, a phone over Bluetooth and expansion modules are not yet checked on hardware.
+- Checked on a physical Opta WiFi: boot, setup portal, WiFi join (retried up to 3 times; the first try sometimes fails), NTP clock, storage, the dashboard and LED state, and the startup of Modbus TCP, Bluetooth advertising and the watchdog. Relays, inputs, the physical LED colours, Ethernet, RS-485, MQTT against a real broker, a phone over Bluetooth and expansion modules are not yet checked on hardware.

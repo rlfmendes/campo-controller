@@ -120,6 +120,25 @@ summary{cursor:pointer;font-weight:800;font-size:12px;letter-spacing:.22em;text-
 .chk input{width:18px;height:18px;accent-color:var(--green)}
 dialog{max-height:calc(100vh - 32px)}
 dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.panel{display:flex;flex-wrap:wrap;align-items:center;gap:18px 28px}
+.face{display:flex;gap:22px;align-items:flex-end;padding:16px 20px;border-radius:14px;background:linear-gradient(#eef0f3,#dfe2e7);border:1px solid #c9cdd4;color:#3b404a;flex:none}
+.lg{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.lg .bt{width:26px;height:14px;border-radius:7px;background:#b9bec7;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.qrow{display:flex;gap:14px;padding-left:18px;border-left:1px solid #c9cdd4}
+.led{width:14px;height:14px;border-radius:50%;background:#7d838d;box-shadow:inset 0 1px 2px rgba(0,0,0,.35);--c:#7d838d}
+.led.lit{background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent),0 0 12px var(--c)}
+.led.g{--c:#2fd36b}.led.r{--c:#ff4436}.led.b{--c:#2e8bff}
+.led.blink.lit{animation:bl 1s steps(1) infinite}.led.fast.lit{animation:bl .4s steps(1) infinite}
+@keyframes bl{50%{background:#7d838d;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}}
+.qrow.chase .led{animation:ch 0.8s steps(1) infinite}.qrow.chase .led:nth-child(2){animation-delay:.2s}.qrow.chase .led:nth-child(3){animation-delay:.4s}.qrow.chase .led:nth-child(4){animation-delay:.6s}
+@keyframes ch{0%{background:var(--c);box-shadow:0 0 12px var(--c)}25%,100%{background:#7d838d}}
+.ptxt{flex:1;min-width:220px}
+.ptxt b{display:block;font-size:17px;font-family:Fraunces,Georgia,serif;font-weight:600}
+.ptxt span{color:var(--slate);font-size:14px}
+.legendt{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.legendt td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.legendt td:first-child{white-space:nowrap;width:1%}
+.legendt .led{display:inline-block;vertical-align:middle;margin-right:4px;width:12px;height:12px}
 @media (max-width:640px){header .chip{display:none}.brand h1{font-size:20px}.in .v{font-size:26px}.wrap{padding:0 16px}}
 </style>
 </head>
@@ -134,6 +153,30 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
 </div></header>
 
 <main class="wrap">
+  <div class="eyebrow">— Front panel — <span class="sp"></span><button class="btn" id="ident" title="Blink all six LEDs for 10 s">Identify</button></div>
+  <div class="card">
+    <div class="panel">
+      <div class="face" aria-label="Opta front LEDs">
+        <div class="lg"><span class="led" id="l-reset"></span><span class="bt"></span>Reset</div>
+        <div class="lg"><span class="led b" id="l-user"></span><span class="bt"></span>User</div>
+        <div class="qrow" id="l-q"><div class="lg"><span class="led g"></span>1</div><div class="lg"><span class="led g"></span>2</div><div class="lg"><span class="led g"></span>3</div><div class="lg"><span class="led g"></span>4</div></div>
+      </div>
+      <div class="ptxt" role="status" aria-live="polite"><b id="l-text">…</b><span id="l-sub"></span></div>
+    </div>
+    <details><summary>What the LEDs mean</summary>
+      <table class="legendt">
+        <tr><td><span class="led g lit"></span></td><td>Reset LED green: online (WiFi joined or Ethernet cable connected)</td></tr>
+        <tr><td><span class="led g lit fast"></span></td><td>Reset LED blinking green: joining WiFi</td></tr>
+        <tr><td><span class="led r lit"></span></td><td>Reset LED red: no network</td></tr>
+        <tr><td><span class="led r lit fast"></span></td><td>Reset LED blinking red fast: the app hit an error and restarts in 5 s</td></tr>
+        <tr><td><span class="led b lit blink"></span></td><td>User LED blinking blue: setup mode. Join the <code>Opta-XXXX</code> WiFi to configure</td></tr>
+        <tr><td><span class="led b lit"></span></td><td>User LED blue: USER button held. LEDs 1–4 fill up; at 4 (5 s) the setup portal opens</td></tr>
+        <tr><td><span class="led b lit"></span></td><td>User LED short flash: a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth)</td></tr>
+        <tr><td><span class="led g lit"></span><span class="led g lit"></span></td><td>LEDs 1–4: relay states. Running light while starting up; all blinking with the other LEDs = Identify</td></tr>
+      </table>
+    </details>
+  </div>
+
   <div class="eyebrow">— Outputs — <span class="sp"></span><button class="btn" id="alloff">All off</button></div>
   <div class="grid outs" id="outs"></div>
 
@@ -259,7 +302,7 @@ async function toggle(id){
   busy--;renderOuts(ioState.outputs)}
 $('#alloff').onclick=async()=>{try{ioState.outputs=await api('/api/outputs','PUT',{states:[false,false,false,false]});renderOuts(ioState.outputs)}catch(e){toast('Failed: '+e.message)}};
 async function poll(){
-  if(!document.hidden&&!busy){try{const r=await api('/api/io');ioState=r;if(!hsel.options.length)fillSel(r.inputs);renderOuts(r.outputs);renderIns(r.inputs);$('#btn').classList.toggle('on',r.button);document.body.classList.remove('offline')}catch(e){document.body.classList.add('offline')}}
+  if(!document.hidden&&!busy){try{const r=await api('/api/io');ioState=r;if(!hsel.options.length)fillSel(r.inputs);renderOuts(r.outputs);renderIns(r.inputs);if(r.leds)renderLeds(r.leds);$('#btn').classList.toggle('on',r.button);document.body.classList.remove('offline')}catch(e){document.body.classList.add('offline')}}
   setTimeout(poll,500)}
 function fmtUp(s){const d=s/86400|0,h=s/3600%24|0,m=s/60%60|0;return (d?d+'d ':'')+(h?h+'h ':'')+m+'m'}
 function setupSim(){
@@ -279,7 +322,16 @@ async function status(){
     $('#nettxt').textContent=eth?`Ethernet · ${n.ethernet.ip}`:n.mode==='sta'?`${n.ssid} · ${n.ip}${n.rssi!=null?' · '+n.rssi+' dBm':''}`:n.mode==='portal'?'Setup mode · '+n.ssid:n.mode;
     $('#opc').textContent=d.simulated?`opc.tcp://${location.hostname}:${s.opcua.url.split(':').pop()}`:s.opcua.url;
     $('#opcs').textContent=s.opcua.sessions;$('#opcauth').textContent=s.opcua.auth;
-    const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`;
+    function renderLeds(l){
+  const set=(el,lit,pat,cls)=>{el.className='led '+cls+(lit?' lit':'')+(pat==='blink'||pat==='fast'?' '+pat:'')};
+  const r=l.reset;set($('#l-reset'),r.pattern!=='off',r.pattern,r.color==='red'?'r':'g');
+  set($('#l-user'),l.user.pattern!=='off',l.user.pattern,'b');
+  const q=l.q,row=$('#l-q'),leds=row.querySelectorAll('.led');row.classList.toggle('chase',q.mode==='startup');
+  leds.forEach((e,i)=>{const lit=q.mode==='relays'?ioState.outputs[i].state:q.mode==='countdown'?i<q.lit:q.mode==='identify';set(e,lit,q.mode==='identify'?'blink':'solid','g')});
+  $('#l-text').textContent=l.text;
+  $('#l-sub').textContent=q.mode==='relays'?'LEDs 1–4 show the relays.':q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?'Look for the Opta with all LEDs blinking.':'';}
+$('#ident').onclick=async()=>{try{renderLeds(await api('/api/identify','POST',{seconds:10}));toast('Blinking all LEDs for 10 s')}catch(e){toast('Failed: '+e.message)}};
+const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`;
     $('#dev').innerHTML=kv('Hostname',d.name)+kv('IP address',n.ip)+kv('Uptime',fmtUp(d.uptime))+kv('Firmware',d.version+(d.simulated?' (emulator)':''))+kv('MicroPython',d.micropython)+kv('Free memory',d.mem_free==null?'–':(d.mem_free/1024).toFixed(0)+' KB');
     const host=location.host,auth=s.auth_required?' -H "X-API-Key: …"':'';
     $('#curl').textContent=`curl http://${host}/api/io\ncurl -X PUT${auth} -d '{"state":true}' \\\n  http://${host}/api/outputs/1`;
@@ -310,6 +362,15 @@ $('#dlg').addEventListener('close',async()=>{
   body.mqtt={enabled:f.mq_enabled.checked,host:f.mq_host.value.trim(),port:+f.mq_port.value,user:f.mq_user.value,prefix:f.mq_prefix.value.trim()||'opta',discovery:f.mq_discovery.checked};
   if(f.mq_password.value)body.mqtt.password=f.mq_password.value;
   try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm('Some changes take effect after a restart. Restart the Opta now?'))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
+function renderLeds(l){
+  const set=(el,lit,pat,cls)=>{el.className='led '+cls+(lit?' lit':'')+(pat==='blink'||pat==='fast'?' '+pat:'')};
+  const r=l.reset;set($('#l-reset'),r.pattern!=='off',r.pattern,r.color==='red'?'r':'g');
+  set($('#l-user'),l.user.pattern!=='off',l.user.pattern,'b');
+  const q=l.q,row=$('#l-q'),leds=row.querySelectorAll('.led');row.classList.toggle('chase',q.mode==='startup');
+  leds.forEach((e,i)=>{const lit=q.mode==='relays'?ioState.outputs[i].state:q.mode==='countdown'?i<q.lit:q.mode==='identify';set(e,lit,q.mode==='identify'?'blink':'solid','g')});
+  $('#l-text').textContent=l.text;
+  $('#l-sub').textContent=q.mode==='relays'?'LEDs 1–4 show the relays.':q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?'Look for the Opta with all LEDs blinking.':'';}
+$('#ident').onclick=async()=>{try{renderLeds(await api('/api/identify','POST',{seconds:10}));toast('Blinking all LEDs for 10 s')}catch(e){toast('Failed: '+e.message)}};
 const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`;
 function renderServices(v,n){if(!v)return;
   const m=v.modbus,q=v.mqtt,b=v.ble,on=x=>x?'on':'off';
