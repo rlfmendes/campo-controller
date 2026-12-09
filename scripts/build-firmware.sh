@@ -6,7 +6,7 @@
 #   - filesystem on the MCU's internal flash (128 KB) instead of the external
 #     QSPI chip, which corrupts data on some Optas
 #   - the app and its web pages are frozen into the firmware
-#   - Bluetooth removed to make room
+#   - OpenAMP (M4 core RPC) removed to make room; Bluetooth stays
 #
 # Uses arm-none-eabi-gcc if installed (devcontainer), otherwise builds inside
 # Docker so nothing is installed on the host.
