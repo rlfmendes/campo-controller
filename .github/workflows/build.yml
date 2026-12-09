@@ -48,6 +48,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: campo-controller-firmware
@@ -61,6 +62,23 @@ jobs:
             mp="$(basename "$f" .dfu)"; mp="${mp#CAMPO_CONTROLLER-}"
             mv "$f" "firmware/campo-controller-${GITHUB_REF_NAME}-micropython-${mp}.dfu"
           done
-          gh release create "$GITHUB_REF_NAME" firmware/*.dfu \
-            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes \
-            --notes "Flash with dfu-util, see the README. The firmware includes MicroPython (MIT) and the CYW43 WiFi/Bluetooth driver, Copyright (C) 2019-2022 George Robotics Pty Ltd, which may be redistributed and used only for personal, non-commercial purposes; see the License section of the README."
+          cp THIRD_PARTY_NOTICES.md firmware/
+          (cd firmware && sha256sum *.dfu > SHA256SUMS.txt)
+          dfu="$(cd firmware && ls *.dfu)"
+          cat > notes.md <<EOF
+          ## Install
+
+          1. Download **\`${dfu}\`** below.
+          2. Connect the Opta WiFi over USB-C and double-press its RESET button (the green LED fades in and out).
+          3. \`dfu-util -w -a 0 -d 2341: -s :leave -D ${dfu}\`
+          4. Join the \`CampoController-XXXX\` WiFi to set it up. Settings on an Opta that already runs Campo Controller are kept.
+
+          Full steps: [Flashing a prebuilt release](https://github.com/${GITHUB_REPOSITORY}#flashing-a-prebuilt-release) · [Setup and dashboard guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/getting-started.md)
+
+          Check the download: \`sha256sum -c SHA256SUMS.txt\` (macOS: \`shasum -a 256 -c SHA256SUMS.txt\`).
+
+          **License:** the firmware includes MicroPython (MIT) and the CYW43 WiFi/Bluetooth driver, Copyright (C) 2019-2022 George Robotics Pty Ltd, which may be redistributed and used only for personal, non-commercial purposes. See THIRD_PARTY_NOTICES.md (attached).
+          EOF
+          gh release create "$GITHUB_REF_NAME" firmware/*.dfu firmware/SHA256SUMS.txt firmware/THIRD_PARTY_NOTICES.md \
+            --repo "$GITHUB_REPOSITORY" --title "Campo Controller $GITHUB_REF_NAME" \
+            --notes-file notes.md --generate-notes --verify-tag

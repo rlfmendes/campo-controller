@@ -71,6 +71,9 @@ def test_pages_and_cors(device):
     st, hdrs, body = device.get("/setup", raw=True)
     assert b"Connect your Campo Controller" in body
     st, hdrs, body = device.request("OPTIONS", "/api/outputs/1", raw=True)
+    assert st == 204 and "Access-Control-Allow-Methods" not in hdrs  # CORS is off by default
+    device.put("/api/config", {"cors_origin": "*"})
+    st, hdrs, body = device.request("OPTIONS", "/api/outputs/1", headers={"Origin": "http://x.example"}, raw=True)
     assert st == 204 and "PUT" in hdrs["Access-Control-Allow-Methods"]
     assert device.get("/favicon.ico", raw=True)[1]["Content-Type"] == "image/svg+xml"
     st, hdrs, body = device.get("/static/logo.svg", raw=True)
