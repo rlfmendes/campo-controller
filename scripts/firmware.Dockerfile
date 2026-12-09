@@ -1,4 +1,4 @@
-# Toolchain for building the Opta firmware (used by scripts/build-firmware.sh
+# Toolchain for building the firmware (used by scripts/build-firmware.sh
 # when arm-none-eabi-gcc isn't installed, e.g. on a Mac host).
 FROM ubuntu:24.04
 RUN apt-get update \

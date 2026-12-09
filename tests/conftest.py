@@ -15,13 +15,13 @@ import urllib.error
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# OPTA_SRC=build/stage tests the firmware-shaped tree (pages embedded in app/assets.py)
-SRC = os.path.abspath(os.environ.get("OPTA_SRC") or os.path.join(ROOT, "src"))
+# CAMPO_SRC=build/stage tests the firmware-shaped tree (pages embedded in app/assets.py)
+SRC = os.path.abspath(os.environ.get("CAMPO_SRC") or os.path.join(ROOT, "src"))
 
 
 def interpreter():
-    """OPTA_PY overrides; otherwise prefer MicroPython so tests match the device."""
-    env = os.environ.get("OPTA_PY")
+    """CAMPO_PY overrides; otherwise prefer MicroPython so tests match the device."""
+    env = os.environ.get("CAMPO_PY")
     if env:
         return env
     for cand in ("micropython", os.path.join(ROOT, ".tools", "%s-%s" % (os.uname().sysname, os.uname().machine), "micropython")):
@@ -41,7 +41,7 @@ def free_port(kind=socket.SOCK_STREAM):
 
 class Device:
     def __init__(self, _env=None, **cfg):
-        self.dir = tempfile.mkdtemp(prefix="opta-sim-")
+        self.dir = tempfile.mkdtemp(prefix="campo-sim-")
         self.http_port = free_port()
         self.opcua_port = free_port()
         self.dns_port = free_port(socket.SOCK_DGRAM)
@@ -60,7 +60,7 @@ class Device:
             json.dump(conf, f)
         self.log_path = os.path.join(self.dir, "device.log")
         self.log = open(self.log_path, "w")
-        env = dict(os.environ, OPTA_CONFIG=self.config_path, MICROPYPATH=SRC + ":.frozen", OPTA_HISTORY_STEP="1")
+        env = dict(os.environ, CAMPO_CONFIG=self.config_path, MICROPYPATH=SRC + ":.frozen", CAMPO_HISTORY_STEP="1")
         env.update(_env or {})
         self.proc = subprocess.Popen(
             [interpreter(), "main.py"], cwd=SRC, env=env, stdout=self.log, stderr=subprocess.STDOUT

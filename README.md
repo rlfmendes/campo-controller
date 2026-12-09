@@ -1,10 +1,25 @@
-# Campo Controller — Campo Alegro Land Automation firmware for the Arduino Opta WiFi
+# Campo Controller — Campo Alegro Land Automation firmware for Arduino Opta WiFi and GIGA R1 WiFi
 
-[![Build](https://github.com/rlfmendes/campo-controller-opta/actions/workflows/build.yml/badge.svg)](https://github.com/rlfmendes/campo-controller-opta/actions/workflows/build.yml)
-[![Latest release](https://img.shields.io/github/v/release/rlfmendes/campo-controller-opta?sort=semver)](https://github.com/rlfmendes/campo-controller-opta/releases/latest)
+[![Build](https://github.com/rlfmendes/campo-controller/actions/workflows/build.yml/badge.svg)](https://github.com/rlfmendes/campo-controller/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/rlfmendes/campo-controller?sort=semver)](https://github.com/rlfmendes/campo-controller/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Campo Controller** is a Campo Alegro Land Automation product: MicroPython firmware that turns an **Arduino Opta WiFi** (AFX00002) PLC into a connected field controller.
+**Campo Controller** is a Campo Alegro Land Automation product: MicroPython firmware that turns an **Arduino Opta WiFi** (AFX00002) PLC, or an **Arduino GIGA R1 WiFi** (ABX00063) board with a relay shield, into a connected field controller. One codebase, one firmware per board.
+
+## Supported boards
+
+| | [Arduino Opta WiFi](docs/boards/opta.md) | [Arduino GIGA R1 WiFi](docs/boards/giga.md) |
+|---|---|---|
+| Firmware file | `campo-controller-opta-….dfu` | `campo-controller-giga-….dfu` |
+| Outputs 1–4 | built-in 10 A relays | D4, D7, D8, D12 (Arduino 4 Relays Shield, or any 3.3 V relay module) |
+| Inputs 1–8 | I1–I8, 0–10 V / 24 V digital | A0–A7, **0–3.3 V only** |
+| Button | USER | BOOT0 (hold 5 s while running) |
+| Status LEDs | six front LEDs | one RGB LED |
+| Ethernet, RS-485 (Modbus RTU), expansion modules | yes | no |
+| WiFi, Bluetooth LE, dashboard, REST, OPC UA, Modbus TCP, MQTT, automation | yes | yes |
+| Tested on hardware | partly (see [Notes](#notes)) | **not yet**: builds and runs in the emulator only |
+
+Both boards use the same STM32H747 microcontroller and the same Murata WiFi/Bluetooth module, and MicroPython supports both, so the app is shared unchanged: only the pin map and the optional hardware differ ([src/app/boards/](src/app/boards)). The rest of this README describes the Opta; the [GIGA guide](docs/boards/giga.md) covers what is different there. [boards/README.md](boards/README.md) explains how to add another board.
 
 - **WiFi setup portal**: a captive access point (`CampoController-XXXX`) opens automatically when no WiFi is configured, when the saved network can't be joined, or when the **USER button is held for 5 seconds**. Phones and laptops get the setup page as a sign-in popup.
 - **Web dashboard** (`http://<device-ip>/`) in the Campo Alegro design: toggle the 4 relays and watch the 8 inputs (voltage + digital state) live, in a light or dark theme. Works on phones.
@@ -45,17 +60,17 @@ The six LEDs on the front report the status. The dashboard shows them live under
 
 You don't need a compiler to install Campo Controller. You need:
 
-- an **Arduino Opta WiFi** (AFX00002; the RS485 and Lite models have no WiFi/Bluetooth radio),
+- an **Arduino Opta WiFi** (AFX00002; the RS485 and Lite models have no WiFi/Bluetooth radio), or an **Arduino GIGA R1 WiFi** (see the [GIGA guide](docs/boards/giga.md) first),
 - a **USB-C data cable** (some cables only charge),
 - **dfu-util** 0.10 or newer: `brew install dfu-util` (macOS), `sudo apt install dfu-util` (Debian/Ubuntu), or the Windows build from [dfu-util.sourceforge.net](https://dfu-util.sourceforge.net/) (Windows may also need the WinUSB driver for the Opta's bootloader, installable with [Zadig](https://zadig.akeo.ie/)).
 
 Then:
 
-1. Download `campo-controller-<version>-micropython-<mp>.dfu` from the [latest release](../../releases/latest) (or the `campo-controller-firmware` artifact of any [Build](../../actions/workflows/build.yml) run). Each release also has `SHA256SUMS.txt` to check the download: `sha256sum -c SHA256SUMS.txt`.
-2. Connect the Opta over USB and **double-press its RESET button**. The green LED starts fading in and out: it is in the bootloader.
+1. Download `campo-controller-<board>-<version>-micropython-<mp>.dfu` for your board (`opta` or `giga`) from the [latest release](../../releases/latest) (or the `campo-controller-firmware-<board>` artifact of any [Build](../../actions/workflows/build.yml) run). Each release also has `SHA256SUMS.txt` to check the download: `sha256sum -c SHA256SUMS.txt`.
+2. Connect the board over USB and **double-press its RESET button**. The green LED starts fading in and out: it is in the bootloader.
 3. Flash it:
    ```bash
-   dfu-util -w -a 0 -d 2341: -s :leave -D campo-controller-<version>-micropython-<mp>.dfu
+   dfu-util -w -a 0 -d 2341: -s :leave -D campo-controller-<board>-<version>-micropython-<mp>.dfu
    ```
    An error message as the board detaches at the end is normal, as long as `Download done` appears. Press RESET once if the green LED keeps fading.
 4. Join the `CampoController-XXXX` WiFi from a phone and pick your network (see below). No passwords, keys or other settings are built into the firmware: everything is entered on the device and stored in its `config.json`, which flashing a new version keeps.
@@ -64,10 +79,11 @@ With a clone of this repository, `make flash FILE=<file.dfu>` does steps 2 and 3
 
 ## Quick start
 
-The app is built into a custom MicroPython firmware (`CAMPO_CONTROLLER`), see [Firmware](#firmware) for why.
+The app is built into a custom MicroPython firmware, one per board, see [Firmware](#firmware) for why.
 
 ```bash
-make deploy   # build the firmware (in Docker if there's no ARM compiler) and flash it
+make deploy              # build the Opta firmware (in Docker if there's no ARM compiler) and flash it
+make deploy BOARD=giga   # same for the GIGA R1 WiFi
 ```
 
 If the Opta is already running this firmware, `make flash` switches it to the bootloader over USB. Otherwise double-press its RESET button when asked (the green LED fades in and out). Then join the `CampoController-XXXX` WiFi network from a phone. The setup page opens. Pick your network and enter its password. The device restarts and joins it. With an Ethernet cable plugged in, the dashboard is reachable right away and the WiFi step can be skipped. Open `http://campo-controller.local` (mDNS, if your network supports it) or the IP address shown in your router.
@@ -82,6 +98,7 @@ make sim          # run the firmware locally: http://localhost:8080, opc.tcp://l
 make sim-portal   # same, starting in setup-portal mode
 make test-cpython # tests with the firmware under CPython (no emulator build needed)
 make sim SIM_HTTP=18080 SIM_OPCUA=14840   # other ports, e.g. if 8080 is taken
+make sim BOARD=giga  # simulate the GIGA profile (3.3 V inputs, no Ethernet/RS-485)
 ```
 
 ### Simulator
@@ -101,19 +118,20 @@ Emulator builds live in `.tools/<os>-<arch>/`, so the Mac host and the Linux dev
 
 ## Firmware
 
-`make firmware` builds MicroPython (version in [`MICROPYTHON_VERSION`](MICROPYTHON_VERSION)) for the Opta with these changes from the stock `ARDUINO_OPTA` build (see [scripts/build-firmware.sh](scripts/build-firmware.sh)):
+`make firmware [BOARD=opta|giga]` builds MicroPython (version in [`MICROPYTHON_VERSION`](MICROPYTHON_VERSION)) from the stock `ARDUINO_OPTA` or `ARDUINO_GIGA` board with these changes (see [scripts/build-firmware.sh](scripts/build-firmware.sh)):
 
-- **Filesystem on the MCU's internal flash** (about 110 KB) instead of the external QSPI chip. On some Optas MicroPython's QSPI driver corrupts stored data (seen on v1.25–v1.29; files come back with flipped bits).
-- **App and web pages frozen into the firmware.** [scripts/stage.py](scripts/stage.py) turns `src/www` into `app/assets.py`. The filesystem only holds `config.json` and a one-line `main.py`, which a frozen boot hook ([board/opta_boot.py](board/opta_boot.py)) writes on every boot.
+- **Filesystem on the MCU's internal flash** (about 110 KB) instead of the external QSPI chip. On some Optas MicroPython's QSPI driver corrupts stored data (seen on v1.25–v1.29; files come back with flipped bits). The GIGA uses the same driver and gets the same layout.
+- **App and web pages frozen into the firmware.** [scripts/stage.py](scripts/stage.py) turns `src/www` into `app/assets.py`. The filesystem only holds `config.json` and a one-line `main.py`, which a frozen boot hook ([boards/common/campo_boot.py](boards/common/campo_boot.py)) writes on every boot. A generated `campo_board` module tells the app which board profile to use.
 - **USB serial only:** the filesystem is never exposed as a USB drive.
 - **Web pages and logos stored gzip-compressed** (about 11 KB in total) and sent compressed; logos are SVG.
-- **No OpenAMP** (the M4 core RPC isn't used), to make room. Bluetooth (NimBLE) stays. About 1130 of 1280 KB used.
+- **No OpenAMP** (the M4 core RPC isn't used), to make room. Bluetooth (NimBLE) stays. About 1140 of 1280 KB used on either board.
 
 Without `arm-none-eabi-gcc` the build runs in Docker (image `campo-controller-builder`, from [scripts/firmware.Dockerfile](scripts/firmware.Dockerfile)), so nothing gets installed on the host. The devcontainer has the compiler.
 
 ```bash
-make firmware        # -> firmware/CAMPO_CONTROLLER-<version>.dfu
-make flash           # flash it (double-press RESET); settings on the Opta are kept
+make firmware        # -> firmware/campo-controller-opta-<version>.dfu (BOARD=giga for the GIGA)
+make firmware-all    # every board
+make flash           # flash it (double-press RESET); settings on the board are kept
 make deploy          # both
 make test-stage      # tests against the firmware-shaped tree (pages from app/assets.py)
 make repl            # Opta log / REPL
@@ -228,10 +246,13 @@ Any generic BLE app (nRF Connect, LightBlue) can use it.
 ## Layout
 
 ```
-src/                 copied to the Opta's flash
+src/                 the shared firmware, the same on every board (frozen into it)
   main.py, boot.py
   app/core.py        boot logic, WiFi/portal modes, USER button, LEDs
-  app/hw.py          Opta I/O (relays, inputs, button, LEDs) + simulation
+  app/boards/        board profiles: pins and optional hardware per board
+    opta.py            Arduino Opta WiFi
+    giga.py            Arduino GIGA R1 WiFi
+  app/hw.py          board I/O (outputs, inputs, button, LEDs) from the profile + simulation
   app/wifi.py        station / access point (CYW43)
   app/dns.py         captive-portal DNS
   app/http.py        tiny asyncio HTTP server
@@ -247,21 +268,25 @@ src/                 copied to the Opta's flash
   app/config.py      config.json handling
   www/               dashboard and setup portal pages (Campo Alegro design, SVG logos)
 tests/               pytest suite against the emulator (asyncua as OPC UA client)
-board/               CAMPO_CONTROLLER firmware: frozen-module manifest and boot hook
+boards/              per-board firmware builds (see boards/README.md)
+  common/            frozen boot hook shared by every board
+  opta/, giga/       board.env (MicroPython board it is built from) + manifest.py
+docs/                getting started, per-board guides (docs/boards/), screenshots
 scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmware (flash), flash_test
 ```
 
 ## Notes
 
+- The GIGA R1 WiFi build has not been run on a physical GIGA yet: it compiles in CI and its profile runs in the emulator (`make sim BOARD=giga`, `tests/test_boards.py`).
 - Input voltage uses the Opta's divider factor (`V = Vadc / 0.3034`). The ADC tops out around 10.9 V, so 24 V signals show as `>10` and read as ON.
 - Outputs start OFF after every boot.
 - The setup portal retries the saved WiFi every `portal_timeout` seconds (default 600) if nobody is using it, so a router outage at power-up doesn't strand the device.
-- The emulator can pretend an Ethernet cable is plugged in: `OPTA_SIM_ETHERNET=1 make sim`. `OPTA_HISTORY_STEP=5` records history every 5 s instead of 5 min.
+- The emulator can pretend an Ethernet cable is plugged in: `CAMPO_SIM_ETHERNET=1 make sim`. `CAMPO_HISTORY_STEP=5` records history every 5 s instead of 5 min.
 - Checked on a physical Opta WiFi: boot, setup portal, WiFi join (retried up to 3 times; the first try sometimes fails), NTP clock, storage, the dashboard and LED state, and the startup of Modbus TCP, Bluetooth advertising and the watchdog. Relays, inputs, the physical LED colours, Ethernet, RS-485, MQTT against a real broker, a phone over Bluetooth and expansion modules are not yet checked on hardware.
 
 ## Building
 
-`make firmware` needs `git`, `make`, `python3` and `arm-none-eabi-gcc` with newlib (`sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi`), or only Docker. The [Build workflow](.github/workflows/build.yml) runs the tests and builds the firmware on every push and pull request; pushing a tag such as `v1.0.0` publishes a GitHub release with the `.dfu`, `SHA256SUMS.txt`, the third-party notices, install steps and generated release notes.
+`make firmware` needs `git`, `make`, `python3` and `arm-none-eabi-gcc` with newlib (`sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi`), or only Docker. The [Build workflow](.github/workflows/build.yml) runs the tests and builds the firmware on every push and pull request, one firmware per board, as a build matrix. Pushing a tag such as `v1.0.0` publishes a GitHub release with one `.dfu` per board, `SHA256SUMS.txt`, the third-party notices, install steps and generated release notes.
 
 To release: set `VERSION` in [src/app/core.py](src/app/core.py), merge to `main`, then
 
@@ -281,8 +306,8 @@ Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The code in this repository is under the [MIT License](LICENSE).
 
-The firmware it builds (`.dfu`) also contains [MicroPython](https://github.com/micropython/micropython) (MIT) and the libraries MicroPython compiles in for the Opta, each under its own license: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is attached to every release. One of them matters for anyone distributing or using the firmware:
+The firmware it builds (`.dfu`) also contains [MicroPython](https://github.com/micropython/micropython) (MIT) and the libraries MicroPython compiles in for the Opta and the GIGA, each under its own license: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is attached to every release. One of them matters for anyone distributing or using the firmware:
 
 - The **CYW43 WiFi/Bluetooth driver** pinned by MicroPython v1.29.0 (`lib/cyw43-driver`, Copyright (C) 2019-2022 George Robotics Pty Ltd) may be redistributed in source or binary form only **for personal benefit and not for any commercial purpose or monetary gain**. Its upstream moved to the MIT license in September 2026; the restriction goes away once MicroPython pins that version.
 
-Arduino and Opta are trademarks of Arduino S.r.l.; this project is not affiliated with Arduino.
+Arduino, Opta and GIGA are trademarks of Arduino S.r.l.; this project is not affiliated with Arduino.

@@ -1,4 +1,5 @@
-# Frozen boot hook (MICROPY_BOARD_FROZEN_BOOT_FILE): runs on every boot,
+# Frozen boot hook (MICROPY_BOARD_FROZEN_BOOT_FILE), shared by every board:
+# runs on every boot,
 # before boot.py. The app itself is frozen into the firmware; the small
 # internal-flash filesystem only holds config.json and a one-line main.py
 # that starts the frozen app.

@@ -1,6 +1,8 @@
-# WiFi station / access-point management for the Opta's CYW43 radio.
+# WiFi station / access-point management for the CYW43 radio (Opta WiFi
+# and GIGA R1 WiFi both use the Murata 1DX module), plus Ethernet.
 # Without a `network` module (emulator) everything is simulated.
 from .compat import asyncio, ticks_ms, ticks_diff, getenv
+from .boards import BOARD
 
 try:
     import network
@@ -31,8 +33,8 @@ class WiFi:
         self.scan_cache = []
         self.ap_ssid = cfg["ap"]["ssid"] or ("CampoController-" + uid[-4:].upper())
         self.sta = self.ap = self.lan = None
-        # The emulator can pretend a cable is plugged in (OPTA_SIM_ETHERNET=1).
-        self.sim_lan = getenv("OPTA_SIM_ETHERNET", "") == "1"
+        # The emulator can pretend a cable is plugged in (CAMPO_SIM_ETHERNET=1).
+        self.sim_lan = getenv("CAMPO_SIM_ETHERNET", "") == "1"
         if REAL:
             try:
                 network.hostname(cfg["hostname"])
@@ -44,7 +46,7 @@ class WiFi:
     # ---- ethernet ---------------------------------------------------
     async def start_lan(self, wait_s=6):
         """Bring up Ethernet with DHCP; True if it got an address."""
-        if not self.cfg["ethernet"]:
+        if not self.cfg["ethernet"] or not BOARD.ETHERNET:
             return False
         if self.sim:
             return self.sim_lan

@@ -11,7 +11,9 @@ class Expansions:
         self.error = ""
 
     def detect(self):
-        if self.app.sim:
+        from .boards import BOARD
+
+        if self.app.sim or not BOARD.EXPANSIONS:
             return
         try:
             import opta

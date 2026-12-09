@@ -17,7 +17,7 @@ body:
     id: where
     attributes:
       label: Where does it happen?
-      options: [Physical Opta WiFi, Emulator (make sim / make test), Both]
+      options: [Physical Opta WiFi, Physical GIGA R1 WiFi, Emulator (make sim / make test), More than one]
     validations:
       required: true
   - type: dropdown
@@ -37,5 +37,5 @@ body:
     id: log
     attributes:
       label: Serial log
-      description: "`make repl` with the Opta on USB. Remove passwords and keys."
+      description: "`make repl` with the board on USB. Remove passwords and keys."
       render: text

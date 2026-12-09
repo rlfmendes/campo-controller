@@ -1,4 +1,4 @@
-# Small asyncio MQTT 3.1.1 client (QoS 0) publishing the Opta's I/O, with
+# Small asyncio MQTT 3.1.1 client (QoS 0) publishing the board's I/O, with
 # Home Assistant MQTT discovery.
 #
 #   <base>/status                    online / offline (retained, last will)
@@ -14,6 +14,7 @@ import struct
 
 from .compat import asyncio, ticks_ms, ticks_diff
 from .hw import NUM_RELAYS, NUM_INPUTS
+from .boards import BOARD
 
 
 def _str(s):
@@ -218,7 +219,7 @@ class MQTT:
             "identifiers": [uid],
             "name": app.cfg["hostname"],
             "manufacturer": "Campo Alegro Land Automation",
-            "model": "Campo Controller (Arduino Opta)",
+            "model": "Campo Controller (%s)" % BOARD.MODEL,
             "sw_version": app.version,
         }
         avail = self.base + "/status"

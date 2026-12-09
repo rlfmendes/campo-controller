@@ -10,10 +10,13 @@ export PATH := $(CURDIR)/$(VENV)/bin:$(PATH)
 # macOS make 3.81 ignores the PATH above for simple commands: call it directly.
 MPREMOTE  := $(if $(wildcard $(VENV)/bin/mpremote),$(VENV)/bin/mpremote,mpremote)
 
+# Target board: opta or giga (see boards/). make firmware BOARD=giga
+BOARD     ?= opta
+BOARDS    := $(filter-out common,$(notdir $(wildcard boards/*)))
 VERSION_PIN := $(shell tr -d '[:space:]' < MICROPYTHON_VERSION)
-FIRMWARE  := firmware/CAMPO_CONTROLLER-$(VERSION_PIN).dfu
+FIRMWARE  := firmware/campo-controller-$(BOARD)-$(VERSION_PIN).dfu
 
-.PHONY: help venv emulator sim sim-portal test test-stage test-cpython firmware flash deploy upgrade \
+.PHONY: help venv emulator sim sim-portal test test-stage test-cpython firmware firmware-all flash deploy upgrade \
         repl flash-test firmware-latest firmware-version clean
 
 help:
@@ -23,13 +26,15 @@ help:
 	@echo "make sim-portal         same, starting in WiFi setup (captive portal) mode"
 	@echo "make test               run the test suite against the emulator (test-stage: firmware-shaped tree)"
 	@echo "make firmware           build MicroPython $(VERSION_PIN) with the app built in -> $(FIRMWARE)"
-	@echo "make flash              flash $(FIRMWARE) (double-press RESET on the Opta)"
+	@echo "make firmware-all       same for every board ($(BOARDS))"
+	@echo "make flash              flash $(FIRMWARE) (double-press RESET)"
+	@echo "                        BOARD=giga for the Arduino GIGA R1 WiFi (default: opta)"
 	@echo "make deploy             firmware + flash"
 	@echo "make upgrade VERSION=vX.Y.Z   switch MicroPython version: emulator, tests, firmware, flash"
-	@echo "make repl               open the Opta's REPL / log"
-	@echo "make firmware-latest    newest MicroPython release for the Opta"
-	@echo "make firmware-version   MicroPython version running on the Opta"
-	@echo "make flash-test         ERASE the Opta's filesystem (incl. settings) and test its storage"
+	@echo "make repl               open the board's REPL / log"
+	@echo "make firmware-latest    newest MicroPython release (Opta)"
+	@echo "make firmware-version   MicroPython version running on the board"
+	@echo "make flash-test         ERASE the board's filesystem (incl. settings) and test its storage"
 
 $(PY):
 	python3 -m venv $(VENV)
@@ -47,27 +52,30 @@ $(MPY):
 sim: $(MPY)
 	@mkdir -p $(SIM_DIR)
 	@test -f $(SIM_DIR)/config.json || echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353,"modbus":{"port":1502},"wifi":{"ssid":"SimNet","password":"sim"}}' > $(SIM_DIR)/config.json
-	cd src && OPTA_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
+	cd src && CAMPO_BOARD=$(BOARD) CAMPO_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
 
 sim-portal: $(MPY)
 	@mkdir -p $(SIM_DIR)
 	@echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353,"modbus":{"port":1502}}' > $(SIM_DIR)/config.json
-	cd src && OPTA_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
+	cd src && CAMPO_BOARD=$(BOARD) CAMPO_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
 
 test: $(PY) $(MPY)
-	OPTA_PY=$(CURDIR)/$(MPY) $(PY) -m pytest tests
+	CAMPO_PY=$(CURDIR)/$(MPY) $(PY) -m pytest tests
 
 # Same tests against the tree that gets frozen into the firmware.
 test-stage: $(PY) $(MPY)
 	python3 scripts/stage.py build/stage
-	OPTA_SRC=$(CURDIR)/build/stage OPTA_PY=$(CURDIR)/$(MPY) $(PY) -m pytest tests
+	CAMPO_SRC=$(CURDIR)/build/stage CAMPO_PY=$(CURDIR)/$(MPY) $(PY) -m pytest tests
 
 # Same tests with the firmware running under CPython (no emulator build needed).
 test-cpython: $(PY)
-	OPTA_PY=python3 $(PY) -m pytest tests
+	CAMPO_PY=python3 $(PY) -m pytest tests
 
 firmware:
-	scripts/build-firmware.sh
+	scripts/build-firmware.sh $(BOARD)
+
+firmware-all:
+	scripts/build-firmware.sh all
 
 flash:
 	scripts/firmware.sh flash $(or $(FILE),$(FIRMWARE))
@@ -79,13 +87,13 @@ upgrade:
 	@test -n "$(VERSION)" || { echo "usage: make upgrade VERSION=vX.Y.Z (see make firmware-latest)"; exit 1; }
 	echo "$(VERSION)" > MICROPYTHON_VERSION
 	scripts/build-emulator.sh $(VERSION)
-	OPTA_PY=$(CURDIR)/$(MPY) $(PY) -m pytest -q tests
+	CAMPO_PY=$(CURDIR)/$(MPY) $(PY) -m pytest -q tests
 	$(MAKE) deploy
 
 repl:
 	$(MPREMOTE) repl
 
-# ERASES the Opta's filesystem (settings too), then checks its flash stores data correctly.
+# ERASES the board's filesystem (settings too), then checks its flash stores data correctly.
 flash-test:
 	$(MPREMOTE) run scripts/flash_test.py
 

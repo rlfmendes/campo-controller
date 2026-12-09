@@ -1,4 +1,4 @@
-# Modbus server: TCP (port 502) and RTU on the Opta's RS-485 port, both
+# Modbus server: TCP (port 502) and RTU on the RS-485 port (Opta), both
 # exposing the same map (addresses are 0-based):
 #
 #   Coils             0-3   relays 1-4 (read/write)
@@ -172,7 +172,7 @@ class ModbusTCP:
 
 
 class ModbusRTU:
-    """RTU server on the RS-485 port (UART3, DE = PB14, /RE = PB13)."""
+    """RTU server on the board's RS-485 port (Opta: UART3, DE = PB14, /RE = PB13)."""
 
     def __init__(self, mbmap, cfg):
         self.map = mbmap
@@ -184,10 +184,14 @@ class ModbusRTU:
 
     def _open(self):
         from machine import UART, Pin
+        from .boards import BOARD
 
-        self.de = Pin("UART3_DE", Pin.OUT, value=0)
-        self.re = Pin("UART3_RE", Pin.OUT, value=0)  # receiver always on
-        self.uart = UART(3, self.baud, bits=8, parity=self.parity, stop=1, timeout=0, rxbuf=512)
+        rs = BOARD.RS485
+        if rs is None:
+            raise OSError("%s has no RS-485 port" % BOARD.MODEL)
+        self.de = Pin(rs["de"], Pin.OUT, value=0)
+        self.re = Pin(rs["re"], Pin.OUT, value=0)  # receiver always on
+        self.uart = UART(rs["uart"], self.baud, bits=8, parity=self.parity, stop=1, timeout=0, rxbuf=512)
         # Silent interval between frames: 3.5 chars (min 1.75 ms above 19200 baud).
         self.gap = max(2, 38500 // self.baud) if self.baud <= 19200 else 2
 

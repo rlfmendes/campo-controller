@@ -1,9 +1,9 @@
 // For format details, see https://aka.ms/devcontainer.json.
 {
-	"name": "Campo Controller (Arduino Opta)",
+	"name": "Campo Controller",
 	"image": "mcr.microsoft.com/devcontainers/base:noble",
 
-	// USB access to the Opta (flashing / deploying). Works on Linux hosts;
+	// USB access to the board (flashing / deploying). Works on Linux hosts;
 	// Docker Desktop on macOS/Windows can't pass USB through — run
 	// `make deploy` / `make upgrade` on the host there instead.
 	"runArgs": [

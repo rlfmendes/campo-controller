@@ -4,11 +4,11 @@ Thanks for helping. Bug reports, hardware test results and pull requests are all
 
 ## Reporting bugs
 
-Open an [issue](../../issues/new/choose) with the firmware version (dashboard › *Device*), what you did, what you expected and what happened. The serial log helps a lot: `make repl` with the Opta on USB.
+Open an [issue](../../issues/new/choose) with the firmware version (dashboard › *Device*), what you did, what you expected and what happened. The serial log helps a lot: `make repl` with the board on USB.
 
 Security problems go through a private report instead, see [SECURITY.md](SECURITY.md).
 
-Hardware reports are especially useful: the README's [Notes](README.md#notes) list what has not been checked on a physical Opta yet (relays under load, Ethernet, RS-485, expansion modules…).
+Hardware reports are especially useful: the README's [Notes](README.md#notes) list what has not been checked on a physical Opta yet (relays under load, Ethernet, RS-485, expansion modules…), and nothing has been checked on a physical GIGA R1 WiFi yet.
 
 ## Development setup
 
@@ -20,7 +20,7 @@ make test            # the full suite, firmware running in the emulator
 make sim             # the firmware with simulated I/O: http://localhost:8080
 ```
 
-No Opta is needed for anything except flashing. See [Development](README.md#development) for details.
+No board is needed for anything except flashing. See [Development](README.md#development) for details.
 
 ## Pull requests
 
