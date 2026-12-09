@@ -1,0 +1,10 @@
+## What and why
+
+<!-- What does this change, and why? Link the issue if there is one. -->
+
+## Checks
+
+- [ ] `make test` passes
+- [ ] Tests added or updated for the behaviour change
+- [ ] README updated if an API, config key or visible behaviour changed
+- [ ] Tested on a physical Opta (say what), or emulator only

@@ -104,7 +104,7 @@ const reasons={connect_failed:'Could not connect to the saved WiFi network. Chec
 fetch('/api/status').then(r=>r.json()).then(s=>{
   $('#dev').textContent=s.network.mode==='portal'?'You are on the setup network '+s.network.ssid+'.':'Currently connected to '+s.network.ssid+'.';
   $('#host').value=s.device.name;
-  const msg=(reasons[s.portal_reason]||'')+(s.network.last_error?' ('+s.network.last_error+')':'');
+  const msg=(reasons[s.portal_reason]||'')+(s.network.last_error?' ('+s.network.last_error+')':'')+(s.portal_reason==='connect_failed'&&s.auth_required?' Changing the network needs the API key, or hold the USER button for 5 s.':'');
   if(msg.trim()){$('#note').textContent=msg;$('#note').style.display='block'}
   if(s.network.mode!=='portal'&&s.network.ssid)$('#ssid').value=s.network.ssid;
 }).catch(()=>{});
@@ -112,7 +112,10 @@ $('#f').onsubmit=async e=>{
   e.preventDefault();const b=$('#go');b.disabled=true;b.innerHTML='<span class="spin"></span> Saving…';
   const body={ssid:$('#ssid').value.trim(),password:$('#pw').value,hostname:$('#host').value.trim()};
   const h={'Content-Type':'application/json'};let k='';try{k=localStorage.getItem('opta_key')||''}catch(_){};if(k)h['X-API-Key']=k;
-  try{const r=await fetch('/api/wifi',{method:'POST',headers:h,body:JSON.stringify(body)});const j=await r.json();
+  try{let r=await fetch('/api/wifi',{method:'POST',headers:h,body:JSON.stringify(body)});
+    if(r.status===401){const nk=prompt('This controller has an API key. Enter it (or hold the USER button for 5 s to set up without it):');
+      if(nk){try{localStorage.setItem('opta_key',nk)}catch(_){};h['X-API-Key']=nk;r=await fetch('/api/wifi',{method:'POST',headers:h,body:JSON.stringify(body)})}}
+    const j=await r.json();
     if(!r.ok)throw new Error(j.error||r.statusText);
     $('#setup').style.display='none';$('#done').style.display='block';$('#donemsg').textContent=j.message;$('#dssid').textContent=body.ssid;
     const url='http://'+(j.hostname||'campo-controller')+'.local';$('#dlink').textContent=url;$('#dlink').href=url;

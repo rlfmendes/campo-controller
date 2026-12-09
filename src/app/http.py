@@ -5,12 +5,15 @@ import json
 from .compat import asyncio
 
 MAX_BODY = 8192
+MAX_HEADERS = 40  # header lines per request; more is refused (memory)
+MAX_LINE = 2048  # bytes per request/header line
 REASONS = {
     200: "OK",
     204: "No Content",
     302: "Found",
     400: "Bad Request",
     401: "Unauthorized",
+    403: "Forbidden",
     404: "Not Found",
     405: "Method Not Allowed",
     413: "Payload Too Large",
@@ -109,6 +112,7 @@ class Server:
         self.routes = []  # (method, [segments], handler)
         self.before = None  # optional hook(req) -> Response|None
         self.default_headers = {}
+        self.extra_headers = None  # optional hook(req) -> dict of headers for that response
 
     def route(self, method, path):
         segs = [s for s in path.split("/") if s]
@@ -144,7 +148,7 @@ class Server:
         w.write(data)
         await w.drain()
 
-    async def _send(self, w, res, head_only=False):
+    async def _send(self, w, res, head_only=False, extra=None):
         if isinstance(res, File):
             await self._send_file(w, res, head_only)
             return
@@ -167,6 +171,9 @@ class Server:
         )
         for k, v in self.default_headers.items():
             hdr += "%s: %s\r\n" % (k, v)
+        if extra:
+            for k, v in extra.items():
+                hdr += "%s: %s\r\n" % (k, v)
         for k, v in res.headers.items():
             hdr += "%s: %s\r\n" % (k, v)
         await self._write(w, (hdr + "\r\n").encode())
@@ -217,14 +224,26 @@ class Server:
             except ValueError:
                 await self._send(w, Response("bad request", 400))
                 return
+            if len(line) > MAX_LINE:
+                await self._send(w, Response("request line too long", 400))
+                return
             headers = {}
             while True:
                 h = await asyncio.wait_for(r.readline(), 10)
                 if not h or h == b"\r\n":
                     break
+                if len(headers) >= MAX_HEADERS or len(h) > MAX_LINE:
+                    await self._send(w, Response("headers too large", 400))
+                    return
                 k, _, v = h.decode().partition(":")
                 headers[k.strip().lower()] = v.strip()
-            n = int(headers.get("content-length", 0) or 0)
+            try:
+                n = int(headers.get("content-length", 0) or 0)
+            except ValueError:
+                n = -1
+            if n < 0:
+                await self._send(w, Response("bad content-length", 400))
+                return
             if n > MAX_BODY:
                 await self._send(w, Response("too large", 413))
                 return
@@ -249,7 +268,13 @@ class Server:
             except Exception as e:
                 print("http: handler error:", repr(e))
                 res = (500, {"error": str(e)})
-            await self._send(w, res, head)
+            extra = None
+            if self.extra_headers:
+                try:
+                    extra = self.extra_headers(req)
+                except Exception:
+                    extra = None
+            await self._send(w, res, head, extra)
         except Exception as e:
             print("http: connection error:", repr(e))
         finally:

@@ -1,5 +1,9 @@
 # Campo Controller — Campo Alegro Land Automation firmware for the Arduino Opta WiFi
 
+[![Build](https://github.com/rlfmendes/campo-controller-opta/actions/workflows/build.yml/badge.svg)](https://github.com/rlfmendes/campo-controller-opta/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/rlfmendes/campo-controller-opta?sort=semver)](https://github.com/rlfmendes/campo-controller-opta/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Campo Controller** is a Campo Alegro Land Automation product: MicroPython firmware that turns an **Arduino Opta WiFi** (AFX00002) PLC into a connected field controller.
 
 - **WiFi setup portal**: a captive access point (`CampoController-XXXX`) opens automatically when no WiFi is configured, when the saved network can't be joined, or when the **USER button is held for 5 seconds**. Phones and laptops get the setup page as a sign-in popup.
@@ -14,6 +18,10 @@
 - **Ethernet** (DHCP) next to WiFi: with a cable plugged in, no WiFi setup is needed.
 - **Hardware watchdog**, and support for **Opta expansion modules** (digital and analog).
 - **Emulator**: the firmware runs unchanged on MicroPython's unix port with simulated I/O, so everything is tested without hardware.
+
+![Campo Controller dashboard](docs/images/dashboard.png)
+
+**New here?** The [Getting started guide](docs/getting-started.md) walks through flashing, WiFi setup and the dashboard with screenshots. Before you connect it to anything that matters, read [SECURITY.md](SECURITY.md).
 
 ## Front LEDs
 
@@ -43,7 +51,7 @@ You don't need a compiler to install Campo Controller. You need:
 
 Then:
 
-1. Download `campo-controller-<version>-micropython-<mp>.dfu` from the [Releases](../../releases) page (or the `campo-controller-firmware` artifact of any [Build](../../actions/workflows/build.yml) run).
+1. Download `campo-controller-<version>-micropython-<mp>.dfu` from the [latest release](../../releases/latest) (or the `campo-controller-firmware` artifact of any [Build](../../actions/workflows/build.yml) run). Each release also has `SHA256SUMS.txt` to check the download: `sha256sum -c SHA256SUMS.txt`.
 2. Connect the Opta over USB and **double-press its RESET button**. The green LED starts fading in and out: it is in the bootloader.
 3. Flash it:
    ```bash
@@ -124,7 +132,7 @@ To go back, run `make upgrade` with the old version.
 
 ## REST API
 
-All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (or `?key=`); reads stay open.
+All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (or `?key=`); reads stay open. Writes from a web page on another site are refused; to call the API from your own web app, set `cors_origin` to its origin (e.g. `https://dash.example`, or `*` for any).
 
 | Method & path                | Description |
 |------------------------------|-------------|
@@ -142,7 +150,7 @@ All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (o
 | `PUT /api/schedules`         | `[{"relay":1,"on":"06:30","off":"07:15","days":[0,1,2,3,4]}]` (0 = Monday, `[]` = every day) |
 | `PUT /api/rules`             | `[{"input":1,"relay":2,"mode":"follow\|invert\|toggle\|pulse","seconds":5,"threshold":7.5}]` |
 | `GET /api/expansions`        | detected expansion modules; `PUT /api/expansions/<n>` `{"outputs": 0b1010}` |
-| `GET /api/config` / `PUT /api/config` | names, hostname, threshold, api_key, opcua_user/password, timeouts, `tz_offset`, `ethernet`, `watchdog`, `counter_scale`/`counter_unit`/`counter_save_minutes`, `modbus{}`, `mqtt{}`, `ble{}` (`restart_required` in the reply says when a restart is needed) |
+| `GET /api/config` / `PUT /api/config` | names, hostname, threshold, api_key, `cors_origin`, `ap{ssid,password}` (setup network; password 8–63 chars makes it WPA2), opcua_user/password, timeouts, `tz_offset`, `ethernet`, `watchdog`, `counter_scale`/`counter_unit`/`counter_save_minutes`, `modbus{}`, `mqtt{}`, `ble{}` (`restart_required` in the reply says when a restart is needed) |
 | `GET /api/wifi/scan`         | nearby networks |
 | `POST /api/wifi`             | `{"ssid","password","hostname"?}`: save and join |
 | `POST /api/reboot`           | restart |
@@ -253,14 +261,28 @@ scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmw
 
 ## Building
 
-`make firmware` needs `git`, `make`, `python3` and `arm-none-eabi-gcc` with newlib (`sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi`), or only Docker. The [Build workflow](.github/workflows/build.yml) runs the tests and builds the firmware on every push and pull request; pushing a tag such as `v1.0.0` publishes a GitHub release with the `.dfu` attached.
+`make firmware` needs `git`, `make`, `python3` and `arm-none-eabi-gcc` with newlib (`sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi`), or only Docker. The [Build workflow](.github/workflows/build.yml) runs the tests and builds the firmware on every push and pull request; pushing a tag such as `v1.0.0` publishes a GitHub release with the `.dfu`, `SHA256SUMS.txt`, the third-party notices, install steps and generated release notes.
+
+To release: set `VERSION` in [src/app/core.py](src/app/core.py), merge to `main`, then
+
+```bash
+git tag v1.2.0 && git push origin v1.2.0
+```
+
+## Security
+
+Campo Controller is meant for a trusted local network: set an API key, don't expose it to the internet, and turn off the protocols you don't use. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability privately.
+
+## Contributing
+
+Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
 The code in this repository is under the [MIT License](LICENSE).
 
-The firmware it builds (`.dfu`) also contains [MicroPython](https://github.com/micropython/micropython) (MIT) and the libraries MicroPython bundles for the Opta, each under its own license (see `lib/` in the MicroPython source tree). One of them matters for anyone distributing or using the firmware:
+The firmware it builds (`.dfu`) also contains [MicroPython](https://github.com/micropython/micropython) (MIT) and the libraries MicroPython compiles in for the Opta, each under its own license: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is attached to every release. One of them matters for anyone distributing or using the firmware:
 
-- The **CYW43 WiFi/Bluetooth driver** (`lib/cyw43-driver`, Copyright (C) 2019-2022 George Robotics Pty Ltd) may be redistributed in source or binary form only **for personal benefit and not for any commercial purpose or monetary gain**. Commercial use needs a license from George Robotics (contact@georgerobotics.com.au). Redistributions in binary form must reproduce its copyright notice and conditions, so this section is part of every release.
+- The **CYW43 WiFi/Bluetooth driver** pinned by MicroPython v1.29.0 (`lib/cyw43-driver`, Copyright (C) 2019-2022 George Robotics Pty Ltd) may be redistributed in source or binary form only **for personal benefit and not for any commercial purpose or monetary gain**. Its upstream moved to the MIT license in September 2026; the restriction goes away once MicroPython pins that version.
 
 Arduino and Opta are trademarks of Arduino S.r.l.; this project is not affiliated with Arduino.
