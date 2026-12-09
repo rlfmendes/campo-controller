@@ -25,6 +25,12 @@ jobs:
         run: make test
 
   firmware:
+    # One firmware per board in boards/ (each needs a matching src/app/boards/<board>.py).
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [opta, giga]
+    name: firmware (${{ matrix.board }})
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +39,10 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Build the firmware
-        run: scripts/build-firmware.sh
+        run: scripts/build-firmware.sh ${{ matrix.board }}
       - uses: actions/upload-artifact@v4
         with:
-          name: campo-controller-firmware
+          name: campo-controller-firmware-${{ matrix.board }}
           path: firmware/*.dfu
           if-no-files-found: error
 
@@ -51,27 +57,33 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: campo-controller-firmware
+          pattern: campo-controller-firmware-*
+          merge-multiple: true
           path: firmware
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # CAMPO_CONTROLLER-v1.29.0.dfu -> campo-controller-v1.0.0-micropython-v1.29.0.dfu
-          for f in firmware/CAMPO_CONTROLLER-*.dfu; do
-            mp="$(basename "$f" .dfu)"; mp="${mp#CAMPO_CONTROLLER-}"
-            mv "$f" "firmware/campo-controller-${GITHUB_REF_NAME}-micropython-${mp}.dfu"
+          # campo-controller-opta-v1.29.0.dfu -> campo-controller-opta-v1.0.0-micropython-v1.29.0.dfu
+          for f in firmware/campo-controller-*.dfu; do
+            n="$(basename "$f" .dfu)"; board="$(echo "$n" | cut -d- -f3)"; mp="${n##*-}"
+            mv "$f" "firmware/campo-controller-${board}-${GITHUB_REF_NAME}-micropython-${mp}.dfu"
           done
           cp THIRD_PARTY_NOTICES.md firmware/
           (cd firmware && sha256sum *.dfu > SHA256SUMS.txt)
-          dfu="$(cd firmware && ls *.dfu)"
+          opta="$(cd firmware && ls campo-controller-opta-*.dfu)"
+          giga="$(cd firmware && ls campo-controller-giga-*.dfu)"
           cat > notes.md <<EOF
           ## Install
 
-          1. Download **\`${dfu}\`** below.
-          2. Connect the Opta WiFi over USB-C and double-press its RESET button (the green LED fades in and out).
-          3. \`dfu-util -w -a 0 -d 2341: -s :leave -D ${dfu}\`
-          4. Join the \`CampoController-XXXX\` WiFi to set it up. Settings on an Opta that already runs Campo Controller are kept.
+          1. Download the file for your board below:
+             - **Arduino Opta WiFi** (AFX00002): **\`${opta}\`**
+             - **Arduino GIGA R1 WiFi** (ABX00063): **\`${giga}\`** (see the [GIGA guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/boards/giga.md) for wiring)
+          2. Connect the board over USB-C and double-press its RESET button (the green LED fades in and out).
+          3. \`dfu-util -w -a 0 -d 2341: -s :leave -D <file>.dfu\`
+          4. Join the \`CampoController-XXXX\` WiFi to set it up. Settings on a board that already runs Campo Controller are kept.
+
+          The GIGA firmware has not been tested on real hardware yet.
 
           Full steps: [Flashing a prebuilt release](https://github.com/${GITHUB_REPOSITORY}#flashing-a-prebuilt-release) · [Setup and dashboard guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/getting-started.md)
 

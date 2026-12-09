@@ -1,4 +1,5 @@
-# Status codes on the Opta's six front LEDs.
+# Status codes on the status LEDs (Opta: six front LEDs; GIGA: the RGB
+# LED shows reset + USER, and has no LEDs 1-4).
 #
 #   reset LED (network)   green solid      online: WiFi joined or Ethernet link
 #                         green blinking   joining WiFi

@@ -53,5 +53,5 @@ def test_identify(device):
 
 
 def test_ethernet_text(device_factory):
-    dev = device_factory(_env={"OPTA_SIM_ETHERNET": "1"})
+    dev = device_factory(_env={"CAMPO_SIM_ETHERNET": "1"})
     assert leds(dev)["text"].startswith("Online via Ethernet")

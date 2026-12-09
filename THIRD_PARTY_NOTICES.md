@@ -1,6 +1,6 @@
 # Third-party notices
 
-The code in this repository is under the [MIT License](LICENSE). The firmware it builds (the `.dfu` file on the Releases page) also contains MicroPython and the libraries MicroPython compiles in for the Arduino Opta. Each keeps its own license. This file is attached to every release.
+The code in this repository is under the [MIT License](LICENSE). The firmware it builds (the `.dfu` file on the Releases page) also contains MicroPython and the libraries MicroPython compiles in for the Arduino Opta and GIGA R1 WiFi. Each keeps its own license. This file is attached to every release.
 
 Versions are those pinned by MicroPython **v1.29.0** (see [`MICROPYTHON_VERSION`](MICROPYTHON_VERSION)); the licence texts are in each project's source at the commit shown.
 
@@ -41,4 +41,4 @@ So **the prebuilt firmware may be used and redistributed only for personal, non-
 
 ## Trademarks
 
-Arduino and Opta are trademarks of Arduino S.r.l. This project is not affiliated with or endorsed by Arduino.
+Arduino, Opta and GIGA are trademarks of Arduino S.r.l. This project is not affiliated with or endorsed by Arduino.

@@ -153,7 +153,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
 </div></header>
 
 <main class="wrap">
-  <div class="eyebrow">— Front panel — <span class="sp"></span><button class="btn" id="ident" title="Blink all six LEDs for 10 s">Identify</button></div>
+  <div class="eyebrow">— Front panel — <span class="sp"></span><button class="btn" id="ident" title="Blink all status LEDs for 10 s">Identify</button></div>
   <div class="card">
     <div class="panel">
       <div class="face" aria-label="Front LEDs">
@@ -172,7 +172,8 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
         <tr><td><span class="led b lit blink"></span></td><td>User LED blinking blue: setup mode. Join the <code>CampoController-XXXX</code> WiFi to configure</td></tr>
         <tr><td><span class="led b lit"></span></td><td>User LED blue: USER button held. LEDs 1–4 fill up; at 4 (5 s) the setup portal opens</td></tr>
         <tr><td><span class="led b lit"></span></td><td>User LED short flash: a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth)</td></tr>
-        <tr><td><span class="led g lit"></span><span class="led g lit"></span></td><td>LEDs 1–4: relay states. Running light while starting up; all blinking with the other LEDs = Identify</td></tr>
+        <tr class="rgbonly" style="display:none"><td><span class="led b lit"></span></td><td>On the GIGA the reset and User LEDs are one RGB LED, so the colours can mix; the button is BOOT0 (hold it 5 s while running, never while resetting)</td></tr>
+        <tr class="qonly"><td><span class="led g lit"></span><span class="led g lit"></span></td><td>LEDs 1–4: relay states. Running light while starting up; all blinking with the other LEDs = Identify</td></tr>
       </table>
     </details>
   </div>
@@ -232,7 +233,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
     </div>
   </div>
 </div></section>
-<footer>Campo Controller · Campo Alegro Land Automation · runs on Arduino Opta</footer>
+<footer>Campo Controller · Campo Alegro Land Automation · runs on <span id="model">Arduino Opta</span></footer>
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
   <h3 class="serif">Settings</h3>
@@ -248,14 +249,14 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
   </details>
   <details><summary>Time &amp; network</summary>
     <label>Time zone (minutes from UTC)</label><input name="tz_offset" type="number" min="-720" max="840" step="15">
-    <label class="chk"><input type="checkbox" name="ethernet"> Ethernet (DHCP)</label>
+    <label class="chk" id="ethopt"><input type="checkbox" name="ethernet"> Ethernet (DHCP)</label>
     <label class="chk"><input type="checkbox" name="ble"> Bluetooth LE</label>
     <label class="chk"><input type="checkbox" name="watchdog"> Hardware watchdog</label>
   </details>
   <details><summary>Modbus</summary>
     <label class="chk"><input type="checkbox" name="mb_tcp"> Modbus TCP server</label>
     <div class="row2"><div><label>TCP port</label><input name="mb_port" type="number" min="1" max="65535"></div><div><label>Unit id</label><input name="mb_unit" type="number" min="1" max="247"></div></div>
-    <label class="chk"><input type="checkbox" name="mb_rtu"> Modbus RTU on RS-485</label>
+    <label class="chk" id="rtuopt"><input type="checkbox" name="mb_rtu"> Modbus RTU on RS-485</label>
     <div class="row2"><div><label>Baud rate</label><select name="mb_baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
     <div><label>Parity</label><select name="mb_parity"><option value="E">Even</option><option value="N">None</option><option value="O">Odd</option></select></div></div>
   </details>
@@ -304,11 +305,19 @@ $('#alloff').onclick=async()=>{try{ioState.outputs=await api('/api/outputs','PUT
 async function poll(){
   if(!document.hidden&&!busy){try{const r=await api('/api/io');ioState=r;if(!hsel.options.length)fillSel(r.inputs);renderOuts(r.outputs);renderIns(r.inputs);if(r.leds)renderLeds(r.leds);$('#btn').classList.toggle('on',r.button);document.body.classList.remove('offline')}catch(e){document.body.classList.add('offline')}}
   setTimeout(poll,500)}
+// The board this runs on (Opta, GIGA...): hide what it doesn't have.
+let board={id:'opta',model:'Arduino Opta WiFi',short:'Opta',input_max_v:24,relay_leds:true,status_led:'front',ethernet:true,rs485:true,expansions:true};
+function applyBoard(b){board=b;$('#model').textContent=b.model;
+  $('#l-q').style.display=b.relay_leds?'':'none';
+  $('#ethopt').style.display=b.ethernet?'':'none';$('#rtuopt').style.display=b.rs485?'':'none';
+  $('#form').input_threshold.max=b.input_max_v;
+  document.querySelectorAll('.qonly').forEach(e=>e.style.display=b.relay_leds?'':'none');
+  document.querySelectorAll('.rgbonly').forEach(e=>e.style.display=b.status_led==='rgb'?'':'none')}
 function fmtUp(s){const d=s/86400|0,h=s/3600%24|0,m=s/60%60|0;return (d?d+'d ':'')+(h?h+'h ':'')+m+'m'}
 function setupSim(){
   if(simShown)return;simShown=true;$('#sim').classList.add('show');
-  const cur=i=>ioState?Math.min(24,ioState.inputs[i].voltage):0;
-  $('#sliders').innerHTML=[...Array(8)].map((_,i)=>`<label class="sl"><span>I${i+1}</span><input type="range" min="0" max="24" step="0.1" value="${cur(i)}" data-i="${i}"><output>${cur(i).toFixed(1)} V</output></label>`).join('');
+  const mx=board.input_max_v,cur=i=>ioState?Math.min(mx,ioState.inputs[i].voltage):0;
+  $('#sliders').innerHTML=[...Array(8)].map((_,i)=>`<label class="sl"><span>I${i+1}</span><input type="range" min="0" max="${mx}" step="${mx<5?0.05:0.1}" value="${cur(i)}" data-i="${i}"><output>${cur(i).toFixed(1)} V</output></label>`).join('');
   let t=null;
   $('#sliders').addEventListener('input',e=>{const s=e.target;if(!s.dataset.i)return;s.nextElementSibling.textContent=(+s.value).toFixed(1)+' V';
     clearTimeout(t);t=setTimeout(()=>{const v=Array(8).fill(null);document.querySelectorAll('#sliders input').forEach(x=>v[+x.dataset.i]=+x.value);api('/api/sim/inputs','POST',{voltages:v}).catch(()=>{})},60)});
@@ -329,13 +338,14 @@ async function status(){
   const q=l.q,row=$('#l-q'),leds=row.querySelectorAll('.led');row.classList.toggle('chase',q.mode==='startup');
   leds.forEach((e,i)=>{const lit=q.mode==='relays'?ioState.outputs[i].state:q.mode==='countdown'?i<q.lit:q.mode==='identify';set(e,lit,q.mode==='identify'?'blink':'solid','g')});
   $('#l-text').textContent=l.text;
-  $('#l-sub').textContent=q.mode==='relays'?'LEDs 1–4 show the relays.':q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?'Look for the Opta with all LEDs blinking.':'';}
+  $('#l-sub').textContent=q.mode==='relays'?(board.relay_leds?'LEDs 1–4 show the relays.':''):q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?`Look for the ${board.short} with all LEDs blinking.`:'';}
 $('#ident').onclick=async()=>{try{renderLeds(await api('/api/identify','POST',{seconds:10}));toast('Blinking all LEDs for 10 s')}catch(e){toast('Failed: '+e.message)}};
 const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`;
     $('#dev').innerHTML=kv('Hostname',d.name)+kv('IP address',n.ip)+kv('Uptime',fmtUp(d.uptime))+kv('Firmware',d.version+(d.simulated?' (emulator)':''))+kv('MicroPython',d.micropython)+kv('Free memory',d.mem_free==null?'–':(d.mem_free/1024).toFixed(0)+' KB');
     const host=location.host,auth=s.auth_required?' -H "X-API-Key: …"':'';
     $('#curl').textContent=`curl http://${host}/api/io\ncurl -X PUT${auth} -d '{"state":true}' \\\n  http://${host}/api/outputs/1`;
     renderServices(s.services,n);
+    if(d.board)applyBoard(d.board);
     if(d.simulated)setupSim();
   }catch(e){}
   setTimeout(status,5000)}
@@ -361,7 +371,7 @@ $('#dlg').addEventListener('close',async()=>{
   body.modbus={tcp:f.mb_tcp.checked,port:+f.mb_port.value,unit:+f.mb_unit.value,rtu:f.mb_rtu.checked,baud:+f.mb_baud.value,parity:f.mb_parity.value};
   body.mqtt={enabled:f.mq_enabled.checked,host:f.mq_host.value.trim(),port:+f.mq_port.value,user:f.mq_user.value,prefix:f.mq_prefix.value.trim()||'campo',discovery:f.mq_discovery.checked};
   if(f.mq_password.value)body.mqtt.password=f.mq_password.value;
-  try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm('Some changes take effect after a restart. Restart the Opta now?'))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
+  try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm(`Some changes take effect after a restart. Restart the ${board.short} now?`))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
 function renderLeds(l){
   const set=(el,lit,pat,cls)=>{el.className='led '+cls+(lit?' lit':'')+(pat==='blink'||pat==='fast'?' '+pat:'')};
   const r=l.reset;set($('#l-reset'),r.pattern!=='off',r.pattern,r.color==='red'?'r':'g');
@@ -369,13 +379,13 @@ function renderLeds(l){
   const q=l.q,row=$('#l-q'),leds=row.querySelectorAll('.led');row.classList.toggle('chase',q.mode==='startup');
   leds.forEach((e,i)=>{const lit=q.mode==='relays'?ioState.outputs[i].state:q.mode==='countdown'?i<q.lit:q.mode==='identify';set(e,lit,q.mode==='identify'?'blink':'solid','g')});
   $('#l-text').textContent=l.text;
-  $('#l-sub').textContent=q.mode==='relays'?'LEDs 1–4 show the relays.':q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?'Look for the Opta with all LEDs blinking.':'';}
+  $('#l-sub').textContent=q.mode==='relays'?(board.relay_leds?'LEDs 1–4 show the relays.':''):q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?`Look for the ${board.short} with all LEDs blinking.`:'';}
 $('#ident').onclick=async()=>{try{renderLeds(await api('/api/identify','POST',{seconds:10}));toast('Blinking all LEDs for 10 s')}catch(e){toast('Failed: '+e.message)}};
 const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`;
 function renderServices(v,n){if(!v)return;
   const m=v.modbus,q=v.mqtt,b=v.ble,on=x=>x?'on':'off';
   $('#mb').innerHTML=kv('TCP',m.tcp?`<code>${esc(location.hostname)}:${m.port}</code> · unit ${m.unit}`:'off')+kv('RS-485 RTU',m.rtu?`${m.baud} baud ${m.parity}81${m.rtu_active?'':' (not active)'}`:'off')+kv('Requests',m.requests)+kv('Map','coils 0–3 relays · inputs 0–7 · IR 0–7 mV, 8–23 counters');
-  $('#mq').innerHTML=q.enabled?kv('Broker',esc(q.broker||'–'))+kv('Status',q.connected?'connected':esc(q.last_error||'connecting…'))+kv('Topics',`<code>${esc(q.base_topic)}/…</code>`)+kv('Messages',q.published):kv('Status','off')+'<p class="muted">Turn it on in Settings › MQTT. Home Assistant finds the Opta automatically.</p>';
+  $('#mq').innerHTML=q.enabled?kv('Broker',esc(q.broker||'–'))+kv('Status',q.connected?'connected':esc(q.last_error||'connecting…'))+kv('Topics',`<code>${esc(q.base_topic)}/…</code>`)+kv('Messages',q.published):kv('Status','off')+`<p class="muted">Turn it on in Settings › MQTT. Home Assistant finds the ${esc(board.short)} automatically.</p>`;
   $('#bt').innerHTML=kv('Bluetooth',b.available?(b.active?`advertising as ${esc(b.name)} · ${b.connections} connected`:esc(b.last_error||'off')):'not available here')+kv('Ethernet',n.ethernet?(n.ethernet.link?n.ethernet.ip:(n.ethernet.enabled?'no cable':'off')):'–')+kv('WiFi',n.mode==='sta'?esc(n.ssid):n.mode)+kv('Watchdog',on(v.watchdog));
   const a=v.automation;$('#clock').textContent=a.clock_set?'Device time '+a.time:'clock not set';
   if(v.expansions){$('#expcard').style.display='';api('/api/expansions').then(e=>{$('#exp').innerHTML=e.items.map(x=>kv(`${x.id}. ${esc(x.name)}`,x.type==='digital'?'inputs '+(x.inputs>>>0).toString(2).padStart(16,'0'):'raw '+(x.raw||[]).join(' '))).join('')}).catch(()=>{})}}

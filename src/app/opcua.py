@@ -6,16 +6,17 @@
 # Create/DeleteMonitoredItems, Publish). Enough for UaExpert, asyncua,
 # Node-RED, Ignition and most SCADA/PLC clients.
 #
-# Address space (namespace 1, "urn:arduino:opta"):
-#   Objects/Opta/Outputs/Relay1..4          Boolean  read/write
-#   Objects/Opta/Inputs/Input1..8           Boolean  read
-#   Objects/Opta/Inputs/Input1..8_Voltage   Float    read (volts)
-#   Objects/Opta/UserButton                 Boolean  read
-#   Objects/Opta/Uptime                     UInt32   read (seconds)
+# Address space (namespace 1, "urn:campoalegro:campo-controller"):
+#   Objects/CampoController/Outputs/Relay1..4          Boolean  read/write
+#   Objects/CampoController/Inputs/Input1..8           Boolean  read
+#   Objects/CampoController/Inputs/Input1..8_Voltage   Float    read (volts)
+#   Objects/CampoController/UserButton                 Boolean  read
+#   Objects/CampoController/Uptime                     UInt32   read (seconds)
 import struct
 
 from .compat import asyncio, ticks_ms, ticks_diff, unix_time
 from .hw import NUM_RELAYS, NUM_INPUTS
+from .boards import BOARD
 
 NS_URI = "urn:campoalegro:campo-controller"
 POLICY_NONE = "http://opcfoundation.org/UA/SecurityPolicy#None"
@@ -543,8 +544,8 @@ def build_space(app):
     var((0, 2259), "State", (0, 2256), V_INT32, lambda: 0, ns=0)
     sp.nodes[(0, 2256)].vtype = V_EXTOBJ
 
-    # Opta device
-    obj((1, "CampoController"), "CampoController", (0, 85), typedef=BASE_OBJECT_TYPE, ns=1, desc="Campo Controller on an Arduino Opta PLC")
+    # the device
+    obj((1, "CampoController"), "CampoController", (0, 85), typedef=BASE_OBJECT_TYPE, ns=1, desc="Campo Controller on an %s" % BOARD.MODEL)
     obj((1, "Outputs"), "Outputs", (1, "CampoController"), ref=HAS_COMPONENT, ns=1)
     obj((1, "Inputs"), "Inputs", (1, "CampoController"), ref=HAS_COMPONENT, ns=1)
 
@@ -646,7 +647,7 @@ class OPCUAServer:
     def _enc_app_desc(self, e, url=None):
         e.string(self.app_uri())
         e.string("urn:campoalegro:campo-controller")
-        e.ltext("Arduino Opta (%s)" % self.app.cfg["hostname"])
+        e.ltext("%s (%s)" % (BOARD.MODEL, self.app.cfg["hostname"]))
         e.u32(0)  # Server
         e.string(None)
         e.string(None)

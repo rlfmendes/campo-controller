@@ -5,6 +5,7 @@ import sys
 from . import config
 from .compat import asyncio, ticks_ms, ticks_diff, file_exists, remove, getenv, unix_time
 from .hw import IO, unique_id, NUM_INPUTS
+from . import boards
 from .wifi import WiFi
 from .dns import CaptiveDNS
 from .metrics import Metrics
@@ -47,7 +48,7 @@ class App:
         self.version = VERSION
         self._samples = [(0.0, False)] * NUM_INPUTS
         base = config.PATH.rsplit("/", 1)[0] + "/" if "/" in config.PATH else ""
-        self.metrics = Metrics(self.cfg, base, int(getenv("OPTA_HISTORY_STEP", "300")))
+        self.metrics = Metrics(self.cfg, base, int(getenv("CAMPO_HISTORY_STEP", "300")))
         self.auto = Automation(self)
         self.mqtt = MQTT(self)
         self.ble = BLE(self)
@@ -109,6 +110,7 @@ class App:
             "version": VERSION,
             "micropython": "%d.%d.%d" % sys.implementation.version[:3],
             "platform": machine,
+            "board": boards.describe(boards.BOARD),
             "simulated": self.sim,
             "uptime": self.uptime(),
             "mem_free": mem,

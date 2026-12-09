@@ -3,10 +3,11 @@ import json
 import os
 
 from .compat import getenv, file_exists
+from .boards import BOARD
 
 # Relative paths: the firmware runs with the flash filesystem as cwd
-# (/flash on the Opta). The emulator points OPTA_CONFIG at a temp dir.
-PATH = getenv("OPTA_CONFIG", "config.json")
+# (/flash on the device). The emulator points CAMPO_CONFIG at a temp dir.
+PATH = getenv("CAMPO_CONFIG", "config.json")
 PORTAL_FLAG = (PATH.rsplit("/", 1)[0] + "/" if "/" in PATH else "") + "portal.flag"
 
 DEFAULTS = {
@@ -60,6 +61,8 @@ DEFAULTS = {
     # [{"input": 1, "relay": 2, "mode": "follow|invert|toggle|pulse", "seconds": 5, "threshold": 5.0}]
     "rules": [],
 }
+
+DEFAULTS.update(BOARD.DEFAULTS)  # per-board defaults (e.g. 3.3 V inputs on the GIGA)
 
 # Keys the REST API may change via PUT /api/config.
 EDITABLE = (

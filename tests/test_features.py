@@ -206,7 +206,7 @@ def test_mqtt_publish_subscribe_and_discovery(device_factory):
     disc = [t for t in broker.messages if t.startswith("homeassistant/")]
     assert len(disc) == 4 + 8 * 3
     sw = json.loads(broker.messages["homeassistant/switch/campo_controller_00000000sim0/relay1/config"])
-    assert sw["command_topic"] == base + "/relay/1/set" and sw["device"]["model"] == "Campo Controller (Arduino Opta)"
+    assert sw["command_topic"] == base + "/relay/1/set" and sw["device"]["model"] == "Campo Controller (Arduino Opta WiFi)"
     # command from the broker switches the relay and the new state is published
     broker.send(base + "/relay/2/set", "ON")
     assert dev.wait_for(lambda: relay(dev, 2), 3)
@@ -245,7 +245,7 @@ def test_services_and_restart_flag(device):
 
 # ---- Ethernet ---------------------------------------------------------------
 def test_ethernet_skips_portal(device_factory):
-    dev = device_factory(_env={"OPTA_SIM_ETHERNET": "1"}, wifi={"ssid": "", "password": ""})
+    dev = device_factory(_env={"CAMPO_SIM_ETHERNET": "1"}, wifi={"ssid": "", "password": ""})
     st, s = dev.get("/api/status")
     assert s["network"]["mode"] != "portal"
     assert s["network"]["ethernet"]["link"] is True
@@ -253,6 +253,6 @@ def test_ethernet_skips_portal(device_factory):
 
 
 def test_ethernet_failed_wifi_stays_online(device_factory):
-    dev = device_factory(_env={"OPTA_SIM_ETHERNET": "1"}, wifi={"ssid": "badnet", "password": "x"})
+    dev = device_factory(_env={"CAMPO_SIM_ETHERNET": "1"}, wifi={"ssid": "badnet", "password": "x"})
     st, s = dev.get("/api/status")
     assert s["network"]["mode"] == "off" and s["network"]["ethernet"]["ip"] == "127.0.0.1"
