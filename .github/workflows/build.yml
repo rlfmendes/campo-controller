@@ -89,7 +89,7 @@ jobs:
 
           Check the download: \`sha256sum -c SHA256SUMS.txt\` (macOS: \`shasum -a 256 -c SHA256SUMS.txt\`).
 
-          **License:** the firmware includes MicroPython (MIT) and the CYW43 WiFi/Bluetooth driver, Copyright (C) 2019-2022 George Robotics Pty Ltd, which may be redistributed and used only for personal, non-commercial purposes. See THIRD_PARTY_NOTICES.md (attached).
+          **License:** the firmware includes MicroPython (MIT), the CYW43 WiFi/Bluetooth driver v2.0.0 (MIT, George Robotics Pty Ltd) and other open-source libraries. See THIRD_PARTY_NOTICES.md (attached).
           EOF
           gh release create "$GITHUB_REF_NAME" firmware/*.dfu firmware/SHA256SUMS.txt firmware/THIRD_PARTY_NOTICES.md \
             --repo "$GITHUB_REPOSITORY" --title "Campo Controller $GITHUB_REF_NAME" \

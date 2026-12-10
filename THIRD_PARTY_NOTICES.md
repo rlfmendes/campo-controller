@@ -2,12 +2,12 @@
 
 The code in this repository is under the [MIT License](LICENSE). The firmware it builds (the `.dfu` file on the Releases page) also contains MicroPython and the libraries MicroPython compiles in for the Arduino Opta and GIGA R1 WiFi. Each keeps its own license. This file is attached to every release.
 
-Versions are those pinned by MicroPython **v1.29.0** (see [`MICROPYTHON_VERSION`](MICROPYTHON_VERSION)); the licence texts are in each project's source at the commit shown.
+Versions are those pinned by MicroPython **v1.29.0** (see [`MICROPYTHON_VERSION`](MICROPYTHON_VERSION)), except the CYW43 driver, which the build moves to v2.0.0 (see [`scripts/build-firmware.sh`](scripts/build-firmware.sh)). The licence texts are in each project's source at the commit shown.
 
 | Component | Used for | License | Source (commit) |
 |-----------|----------|---------|-----------------|
 | [MicroPython](https://github.com/micropython/micropython) | runtime, `ports/stm32` | MIT | tag `v1.29.0` |
-| [cyw43-driver](https://github.com/georgerobotics/cyw43-driver) | WiFi and Bluetooth radio | **George Robotics non-commercial license** (see below) | `055d642` |
+| [cyw43-driver](https://github.com/georgerobotics/cyw43-driver) | WiFi and Bluetooth radio, including the radio's firmware | MIT (see below) | `v2.0.0` (`bed438f`) |
 | [lwIP](https://savannah.nongnu.org/projects/lwip/) | TCP/IP stack | BSD-3-Clause | `77dcd25` |
 | [Apache Mynewt NimBLE](https://github.com/apache/mynewt-nimble) | Bluetooth LE host | Apache-2.0 | `4284956` |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | TLS / crypto (`ssl`, `hashlib`) | Apache-2.0 | `0bebf8b` |
@@ -25,19 +25,21 @@ MPL-2.0 files (arduino-lib-mpy) are used unmodified; their source is available a
 
 ## CYW43 driver
 
-The WiFi/Bluetooth driver pinned by MicroPython v1.29.0 is:
+MicroPython v1.29.0 pins an older version of this driver (`055d642`) whose license allows use and redistribution only for personal, non-commercial purposes. This project's firmware doesn't use that version: the build switches to **v2.0.0**, which George Robotics released under the MIT License (relicensed in commit `1828b5a`, 2 September 2026), and adapts MicroPython's stm32 SDIO code to it (`boards/common/patches/`). Its license:
 
-> Copyright (C) 2019-2022 George Robotics Pty Ltd
+> The MIT License (MIT)
 >
-> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+> Copyright (C) 2019-2026 George Robotics Pty Ltd
 >
-> 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-> 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-> 3. Any redistribution, use, or modification in source or binary form is done solely for personal benefit and not for any commercial purpose or for monetary gain.
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 >
-> THIS SOFTWARE IS PROVIDED BY THE LICENSOR AND COPYRIGHT OWNER "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE LICENSOR OR COPYRIGHT OWNER BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-So **the prebuilt firmware may be used and redistributed only for personal, non-commercial purposes.** The driver's upstream relicensed it under MIT on 2 September 2026 (cyw43-driver commit `1828b5a`). Once MicroPython pins that version or later, this restriction goes away and this section will be updated.
+The WiFi and Bluetooth firmware that the driver loads into the radio chip (`firmware/` in the driver's repository) is Infineon (Cypress) firmware, distributed as part of the driver.
+
+Firmware built from a version of this repository before the switch (or by building MicroPython v1.29.0 without the patch) contains the non-commercial driver.
 
 ## Trademarks
 
