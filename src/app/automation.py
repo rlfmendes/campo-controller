@@ -9,6 +9,7 @@
 #   toggle  flip relay on each rising edge
 #   pulse   relay on for "seconds" on each rising edge
 #   "threshold" (volts) is optional, default = the global input threshold.
+#   "relay" is the output number 1..N on every board (N = 4 on the Opta, 12 on the GIGA).
 import time
 
 from .compat import unix_time, ticks_ms, ticks_diff

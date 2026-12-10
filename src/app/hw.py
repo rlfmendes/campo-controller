@@ -1,18 +1,20 @@
-# Board I/O: 4 outputs, 8 inputs, a button and status LEDs. Which pins
-# these are comes from the board profile (app/boards/<board>.py).
+# Board I/O: outputs, inputs, a button and status LEDs. How many, and which
+# pins, comes from the board profile (app/boards/<board>.py): the Opta has
+# 4 relays and 8 inputs, the GIGA 12 digital outputs and 12 analog inputs.
 #
 # On anything that is not a real board (MicroPython unix port, CPython) a
 # simulated board is used so the whole firmware can run in the emulator.
 from .boards import BOARD
 
-NUM_RELAYS = 4
-NUM_INPUTS = 8
+NUM_RELAYS = len(BOARD.OUTPUTS)  # outputs (relays on the Opta)
+NUM_INPUTS = len(BOARD.INPUTS)
+NUM_QLEDS = len(BOARD.RELAY_LED_PINS)  # per-output LEDs (Opta LEDs 1-4), 0 if none
 VREF = 3.3
 
 try:
     from machine import Pin, ADC
 
-    Pin(BOARD.RELAY_PINS[0])  # raises if this is not that board's firmware
+    Pin(BOARD.OUTPUTS[0][0])  # raises if this is not that board's firmware
     REAL = True
 except Exception:
     REAL = False
@@ -23,18 +25,18 @@ class IO:
         self.cfg = cfg
         self.sim = not REAL
         self.relays = [False] * NUM_RELAYS
-        # What the six LEDs show right now (also used by the dashboard).
-        self.led_on = {"red": False, "green": False, "user": False, "q": [False] * NUM_RELAYS}
+        # What the status LEDs show right now (also used by the dashboard).
+        self.led_on = {"red": False, "green": False, "user": False, "q": [False] * NUM_QLEDS}
         self.q_follow = True  # LEDs 1-4 mirror the relays (False during animations)
         if self.sim:
             self.sim_voltages = [0.0] * NUM_INPUTS
             self.sim_button = False
             return
         b = BOARD
-        self._relay_pins = [Pin(n, Pin.OUT, value=0) for n in b.RELAY_PINS]
+        self._relay_pins = [Pin(n, Pin.OUT, value=0) for n, _ in b.OUTPUTS]
         self._relay_leds = [Pin(n, Pin.OUT, value=0) for n in b.RELAY_LED_PINS]
         self._inputs = []
-        for name in b.INPUT_PINS:
+        for name, _ in b.INPUTS:
             try:
                 self._inputs.append(("a", ADC(Pin(name))))
             except Exception:
@@ -61,7 +63,7 @@ class IO:
         self.relays[idx] = state
         if not self.sim:
             self._relay_pins[idx].value(1 if state else 0)
-        if self.q_follow:
+        if self.q_follow and idx < NUM_QLEDS:
             self.q_led(idx, state)
 
     def get_relay(self, idx):
@@ -109,13 +111,13 @@ class IO:
     def q_led(self, idx, on):
         on = bool(on)
         self.led_on["q"][idx] = on
-        if not self.sim and self._relay_leds:
+        if not self.sim:
             self._relay_leds[idx].value(1 if on else 0)
 
     def q_leds(self, states=None):
         """Drive LEDs 1-4: a list of states, or None to mirror the relays again."""
         self.q_follow = states is None
-        for i in range(NUM_RELAYS):
+        for i in range(NUM_QLEDS):
             self.q_led(i, self.relays[i] if states is None else states[i])
 
 

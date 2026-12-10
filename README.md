@@ -11,15 +11,15 @@
 | | [Arduino Opta WiFi](docs/boards/opta.md) | [Arduino GIGA R1 WiFi](docs/boards/giga.md) |
 |---|---|---|
 | Firmware file | `campo-controller-opta-….dfu` | `campo-controller-giga-….dfu` |
-| Outputs 1–4 | built-in 10 A relays | D4, D7, D8, D12 (Arduino 4 Relays Shield, or any 3.3 V relay module) |
-| Inputs 1–8 | I1–I8, 0–10 V / 24 V digital | A0–A7, **0–3.3 V only** |
+| Outputs | 4 built-in 10 A relays, Q1–Q4 | 12 digital outputs (3.3 V), D2–D13: drive relay modules or the Arduino 4 Relays Shield (D4, D7, D8, D12) |
+| Inputs | 8, I1–I8, 0–10 V / 24 V digital | 12 analog, A0–A11, **0–3.3 V only** |
 | Button | USER | BOOT0 (hold 5 s while running) |
 | Status LEDs | six front LEDs | one RGB LED |
 | Ethernet, RS-485 (Modbus RTU), expansion modules | yes | no |
 | WiFi, Bluetooth LE, dashboard, REST, OPC UA, Modbus TCP, MQTT, automation | yes | yes |
 | Tested on hardware | partly (see [Notes](#notes)) | **not yet**: builds and runs in the emulator only |
 
-Both boards use the same STM32H747 microcontroller and the same Murata WiFi/Bluetooth module, and MicroPython supports both, so the app is shared unchanged: only the pin map and the optional hardware differ ([src/app/boards/](src/app/boards)). The rest of this README describes the Opta; the [GIGA guide](docs/boards/giga.md) covers what is different there. [boards/README.md](boards/README.md) explains how to add another board.
+Both boards use the same STM32H747 microcontroller and the same Murata WiFi/Bluetooth module, and MicroPython supports both, so the app is shared. Each board has a profile ([src/app/boards/](src/app/boards)) listing its own outputs, inputs, button, LEDs and peripherals, and everything follows it: the dashboard, REST API, OPC UA, Modbus, MQTT and Bluetooth expose only that board's I/O and hide what it lacks (Ethernet, RS-485 and expansions on the GIGA). `GET /api/board` describes the board. The rest of this README describes the Opta; the [GIGA guide](docs/boards/giga.md) covers what is different there. [boards/README.md](boards/README.md) explains how to add another board.
 
 - **WiFi setup portal**: a captive access point (`CampoController-XXXX`) opens automatically when no WiFi is configured, when the saved network can't be joined, or when the **USER button is held for 5 seconds**. Phones and laptops get the setup page as a sign-in popup.
 - **Web dashboard** (`http://<device-ip>/`) in the Campo Alegro design: toggle the 4 relays and watch the 8 inputs (voltage + digital state) live, in a light or dark theme. Works on phones.
@@ -154,11 +154,12 @@ All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (o
 
 | Method & path                | Description |
 |------------------------------|-------------|
+| `GET /api/board`             | the board: model, outputs and inputs (count, kind, pin labels, voltage range), button, LEDs, peripherals, OPC UA node names, MQTT topic word, Modbus map |
 | `GET /api/io`                | outputs, inputs, button, uptime and counters in one call |
-| `GET /api/outputs[/<1-4>]`   | relay state(s) |
-| `PUT /api/outputs/<1-4>`     | `{"state": true \| false \| "toggle"}` (also `?state=on`) |
+| `GET /api/outputs[/<n>]`     | output state(s): `{"id","label","name","state"}`, label = Q1–Q4 (Opta) or D2–D13 (GIGA) |
+| `PUT /api/outputs/<n>`       | `{"state": true \| false \| "toggle"}` (also `?state=on`) |
 | `PUT /api/outputs`           | `{"states": [true, null, "toggle", false]}` (`null` = unchanged) |
-| `GET /api/inputs[/<1-8>]`    | `{"id","name","voltage","state"}`; state = voltage ≥ `input_threshold` |
+| `GET /api/inputs[/<n>]`      | `{"id","label","name","voltage","state"}`; state = voltage ≥ `input_threshold`; label = I1–I8 or A0–A11 |
 | `GET /api/status`            | device, network, OPC UA and service info |
 | `GET /api/services`          | MQTT, Modbus, Bluetooth, automation, watchdog status |
 | `GET /api/counters`          | pulse counters: `{"count","value","unit"}` (value = count × scale) |
@@ -167,8 +168,8 @@ All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (o
 | `GET /api/automation`        | clock, schedules, rules, last action |
 | `PUT /api/schedules`         | `[{"relay":1,"on":"06:30","off":"07:15","days":[0,1,2,3,4]}]` (0 = Monday, `[]` = every day) |
 | `PUT /api/rules`             | `[{"input":1,"relay":2,"mode":"follow\|invert\|toggle\|pulse","seconds":5,"threshold":7.5}]` |
-| `GET /api/expansions`        | detected expansion modules; `PUT /api/expansions/<n>` `{"outputs": 0b1010}` |
-| `GET /api/config` / `PUT /api/config` | names, hostname, threshold, api_key, `cors_origin`, `ap{ssid,password}` (setup network; password 8–63 chars makes it WPA2), opcua_user/password, timeouts, `tz_offset`, `ethernet`, `watchdog`, `counter_scale`/`counter_unit`/`counter_save_minutes`, `modbus{}`, `mqtt{}`, `ble{}` (`restart_required` in the reply says when a restart is needed) |
+| `GET /api/expansions`        | Opta only (404 elsewhere): detected expansion modules; `PUT /api/expansions/<n>` `{"outputs": 0b1010}` |
+| `GET /api/config` / `PUT /api/config` | names, hostname, threshold, api_key, `cors_origin`, `ap{ssid,password}` (setup network; password 8–63 chars makes it WPA2), opcua_user/password, timeouts, `tz_offset`, `ethernet` (Opta), `watchdog`, `counter_scale`/`counter_unit`/`counter_save_minutes`, `modbus{}`, `mqtt{}`, `ble{}` (`restart_required` in the reply says when a restart is needed) |
 | `GET /api/wifi/scan`         | nearby networks |
 | `POST /api/wifi`             | `{"ssid","password","hostname"?}`: save and join |
 | `POST /api/reboot`           | restart |
@@ -184,26 +185,27 @@ Endpoint `opc.tcp://<ip>:4840`, SecurityPolicy **None**. Anonymous by default. S
 
 | Node                                  | Type    | Access |
 |---------------------------------------|---------|--------|
-| `ns=1;s=Relay1` … `Relay4`            | Boolean | read/write |
-| `ns=1;s=Input1` … `Input8`            | Boolean | read |
-| `ns=1;s=Input1_Voltage` … `Input8_Voltage` | Float (V) | read |
-| `ns=1;s=UserButton`                   | Boolean | read |
+| `ns=1;s=Relay1` … `Relay4` (Opta) / `Output1` … `Output12` (GIGA) | Boolean | read/write |
+| `ns=1;s=Input1` … `Input8` (Opta) / … `Input12` (GIGA) | Boolean | read |
+| `ns=1;s=Input1_Voltage` … | Float (V) | read |
+| `ns=1;s=UserButton` (USER on the Opta, BOOT0 on the GIGA) | Boolean | read |
 | `ns=1;s=Uptime`                       | UInt32 (s) | read |
+| `ns=1;s=Model`                        | String | read |
 
 Namespace 1 is `urn:campoalegro:campo-controller`. Browse path: `Objects/CampoController/{Outputs,Inputs}`. Display names follow the names set in the dashboard.
 
 ## Modbus
 
-TCP on port 502 (`modbus.tcp`, `modbus.port`) and, when `modbus.rtu` is on, RTU on the RS-485 port (`baud`, `parity` N/E/O, 8 data bits, 1 stop bit, unit id `modbus.unit`). Addresses are 0-based:
+TCP on port 502 (`modbus.tcp`, `modbus.port`) and, on the Opta when `modbus.rtu` is on, RTU on the RS-485 port (`baud`, `parity` N/E/O, 8 data bits, 1 stop bit, unit id `modbus.unit`). Addresses are 0-based and follow the board's I/O (`GET /api/board` → `modbus`):
 
-| Table              | Address | Content |
-|--------------------|---------|---------|
-| Coils              | 0–3     | relays 1–4 (read/write) |
-| Discrete inputs    | 0–7     | inputs 1–8; 8 = USER button |
-| Input registers    | 0–7     | input voltage in mV |
-|                    | 8–23    | pulse counters 1–8, 32 bit, high word first |
-|                    | 24–25   | uptime in seconds, 32 bit |
-| Holding registers  | 0       | relays as a bitmask (bit 0 = relay 1, read/write) |
+| Table              | Opta    | GIGA    | Content |
+|--------------------|---------|---------|---------|
+| Coils              | 0–3     | 0–11    | outputs (read/write) |
+| Discrete inputs    | 0–7, 8  | 0–11, 12 | inputs, then the button |
+| Input registers    | 0–7     | 0–11    | input voltage in mV |
+|                    | 8–23    | 12–35   | pulse counters, 32 bit, high word first |
+|                    | 24–25   | 36–37   | uptime in seconds, 32 bit |
+| Holding registers  | 0       | 0       | outputs as a bitmask (bit 0 = output 1, read/write) |
 
 Function codes 1, 2, 3, 4, 5, 6, 15 and 16.
 
@@ -214,13 +216,13 @@ Settings › MQTT: broker host/port, user/password, topic prefix. Topics (`<base
 | Topic | Payload |
 |-------|---------|
 | `<base>/status` | `online` / `offline` (retained, last will) |
-| `<base>/relay/<n>` | `ON` / `OFF` (retained) |
-| `<base>/relay/<n>/set` | send `ON`, `OFF` or `TOGGLE` |
+| `<base>/relay/<n>` | `ON` / `OFF` (retained); `<base>/output/<n>` on the GIGA |
+| `<base>/relay/<n>/set` | send `ON`, `OFF` or `TOGGLE`; `<base>/output/<n>/set` on the GIGA |
 | `<base>/input/<n>` | `ON` / `OFF` (retained) |
 | `<base>/input/<n>/voltage` | volts |
 | `<base>/input/<n>/count` | scaled counter |
 
-Changes go out immediately, and everything again every `mqtt.interval` seconds (60). With discovery on, Home Assistant lists the Opta as a device with 4 switches and 8 × (binary sensor, voltage, counter). QoS 0, no TLS: use it on a local broker.
+Changes go out immediately, and everything again every `mqtt.interval` seconds (60). With discovery on, Home Assistant lists the board as a device with one switch per output and a binary sensor, voltage and counter per input (Opta: 4 and 8; GIGA: 12 and 12). QoS 0, no TLS: use it on a local broker.
 
 ## Bluetooth LE
 
@@ -228,11 +230,11 @@ The Opta advertises with its hostname. Service `6f700000-0c5a-4b3e-9e15-0a1c5a1e
 
 | UUID prefix | Access | Content |
 |-------------|--------|---------|
-| `6f700002`  | read/write/notify | relays, 1 byte bitmask |
-| `6f700003`  | read/notify | inputs: 8 × uint16 mV (little-endian) + 1 byte state bitmask |
+| `6f700002`  | read/write/notify | outputs bitmask, little-endian (Opta 1 byte, GIGA 2 bytes) |
+| `6f700003`  | read/notify | inputs: N × uint16 mV (little-endian) + state bitmask (Opta 8 + 1 byte, GIGA 12 + 2 bytes) |
 | `6f700004`  | write | WiFi setup: `{"ssid":"…","password":"…"}` |
 | `6f700005`  | write | API key, when one is set (unlocks writes for this connection) |
-| `6f700006`  | read | `{"name","ip","version"}` |
+| `6f700006`  | read | `{"name","ip","version","board","outputs","inputs"}` |
 
 Any generic BLE app (nRF Connect, LightBlue) can use it.
 
