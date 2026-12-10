@@ -8,7 +8,7 @@ Open an [issue](../../issues/new/choose) with the firmware version and commit (b
 
 Security problems go through a private report instead, see [SECURITY.md](SECURITY.md).
 
-Hardware reports are especially useful: the README's [Notes](README.md#notes) list what has not been checked on a physical Opta yet (relays under load, Ethernet, RS-485, expansion modules…), and nothing has been checked on a physical GIGA R1 WiFi yet.
+Hardware reports are especially useful: the board pages list what has not been checked on real hardware yet: [Opta](docs/boards/opta.md#tested-on-hardware) (relays under load, Ethernet, RS-485, expansion modules…) and [GIGA R1 WiFi](docs/boards/giga.md) (outputs and inputs on real wiring, relay shield).
 
 ## Development setup
 
@@ -20,7 +20,7 @@ make test            # the full suite, firmware running in the emulator
 make sim             # the firmware with simulated I/O: http://localhost:8080
 ```
 
-No board is needed for anything except flashing. See [Development](README.md#development) for details.
+No board is needed for anything except flashing. See [Development](docs/development.md) for details.
 
 ## Pull requests
 
@@ -28,7 +28,7 @@ No board is needed for anything except flashing. See [Development](README.md#dev
 - Add or update a test in `tests/` for every behaviour change. Tests talk to the emulated device over HTTP, OPC UA, Modbus or MQTT, like a real client.
 - Watch the firmware size: about 1130 of 1280 KB are used. `make firmware` prints the size.
 - Keep the web pages small; they are gzip-compressed into the firmware.
-- Update the README when you change an API, a config key or behaviour visible to users.
+- Update the docs ([docs/](docs/), and the README for headline features) when you change an API, a config key or behaviour visible to users.
 - CI runs the tests and builds the firmware on every pull request.
 
 By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).

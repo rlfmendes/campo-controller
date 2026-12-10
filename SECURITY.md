@@ -13,7 +13,7 @@ You'll get an answer within 7 days. Once a fix is released, the advisory is publ
 
 ## Supported versions
 
-Only the latest release gets security fixes. Updating keeps your settings (see [Flashing a prebuilt release](README.md#flashing-a-prebuilt-release)).
+Only the latest release gets security fixes. Updating keeps your settings (see [Flashing](docs/flashing.md#flash-a-prebuilt-release)).
 
 ## Security model
 

@@ -91,13 +91,13 @@ Click **Save** under each list to store it on the Opta.
 
 ![Device, OPC UA and Modbus details](images/device-info.png)
 
-At the bottom of the dashboard, **Device & integration** lists the firmware version, and the addresses and status of OPC UA, Modbus, MQTT and Bluetooth, with a ready-made `curl` example for the REST API. The details of every interface are in the README:
+At the bottom of the dashboard, **Device & integration** lists the firmware version, and the addresses and status of OPC UA, Modbus, MQTT and Bluetooth, with a ready-made `curl` example for the REST API. The details of every interface are in [Interfaces](interfaces.md):
 
-- [REST API](../README.md#rest-api)
-- [OPC UA](../README.md#opc-ua)
-- [Modbus](../README.md#modbus)
-- [MQTT and Home Assistant](../README.md#mqtt-and-home-assistant)
-- [Bluetooth LE](../README.md#bluetooth-le)
+- [REST API](interfaces.md#rest-api)
+- [OPC UA](interfaces.md#opc-ua)
+- [Modbus](interfaces.md#modbus)
+- [MQTT and Home Assistant](interfaces.md#mqtt-and-home-assistant)
+- [Bluetooth LE](interfaces.md#bluetooth-le)
 
 ## Start over (factory reset)
 

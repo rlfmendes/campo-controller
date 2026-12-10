@@ -24,7 +24,7 @@ The GIGA R1 WiFi has the same STM32H747 microcontroller and the same Murata WiFi
 | Dashboard | 4 relay cards Q1–Q4, 8 inputs I1–I8 (0–10 V), six front LEDs | 12 output cards D2–D13, 12 inputs A0–A11 (0–3.3 V), one RGB LED, BOOT0 button; no Ethernet, RS-485 or expansion settings |
 | REST | `/api/outputs/1..4`, `/api/inputs/1..8`, `/api/expansions` | `/api/outputs/1..12`, `/api/inputs/1..12`; `/api/expansions` is 404; `ethernet` and `modbus.rtu` are refused in `/api/config` |
 | OPC UA | `Relay1..4`, `Input1..8` | `Output1..12`, `Input1..12` |
-| Modbus | TCP + RTU; coils 0–3, IR 0–25 | TCP only; coils 0–11, IR 0–37 (map in the README) |
+| Modbus | TCP + RTU; coils 0–3, IR 0–25 | TCP only; coils 0–11, IR 0–37 (map in [Interfaces](../interfaces.md#modbus)) |
 | MQTT / Home Assistant | `<base>/relay/<n>` | `<base>/output/<n>` |
 | Bluetooth | outputs 1 byte, inputs 8 × mV + 1 byte | outputs 2 bytes, inputs 12 × mV + 2 bytes |
 

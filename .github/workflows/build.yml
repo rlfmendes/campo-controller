@@ -85,7 +85,7 @@ jobs:
 
           The GIGA firmware has not been tested on real hardware yet.
 
-          Full steps: [Flashing a prebuilt release](https://github.com/${GITHUB_REPOSITORY}#flashing-a-prebuilt-release) · [Setup and dashboard guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/getting-started.md)
+          Full steps: [Flashing a prebuilt release](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/flashing.md#flash-a-prebuilt-release) · [Setup and dashboard guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/getting-started.md)
 
           Check the download: \`sha256sum -c SHA256SUMS.txt\` (macOS: \`shasum -a 256 -c SHA256SUMS.txt\`).
 
