@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, hardware test results and pull requests are all
 
 ## Reporting bugs
 
-Open an [issue](../../issues/new/choose) with the firmware version (dashboard › *Device*), what you did, what you expected and what happened. The serial log helps a lot: `make repl` with the board on USB.
+Open an [issue](../../issues/new/choose) with the firmware version and commit (bottom of the dashboard or setup page), what you did, what you expected and what happened. The serial log helps a lot: `make repl` with the board on USB.
 
 Security problems go through a private report instead, see [SECURITY.md](SECURITY.md).
 

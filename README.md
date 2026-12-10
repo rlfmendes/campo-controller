@@ -251,6 +251,7 @@ Any generic BLE app (nRF Connect, LightBlue) can use it.
 src/                 the shared firmware, the same on every board (frozen into it)
   main.py, boot.py
   app/core.py        boot logic, WiFi/portal modes, USER button, LEDs
+  app/version.py     firmware version + the git commit it was built from (page footers)
   app/boards/        board profiles: pins and optional hardware per board
     opta.py            Arduino Opta WiFi
     giga.py            Arduino GIGA R1 WiFi
@@ -290,7 +291,7 @@ scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmw
 
 `make firmware` needs `git`, `make`, `python3` and `arm-none-eabi-gcc` with newlib (`sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi`), or only Docker. The [Build workflow](.github/workflows/build.yml) runs the tests and builds the firmware on every push and pull request, one firmware per board, as a build matrix. Pushing a tag such as `v1.0.0` publishes a GitHub release with one `.dfu` per board, `SHA256SUMS.txt`, the third-party notices, install steps and generated release notes.
 
-To release: set `VERSION` in [src/app/core.py](src/app/core.py), merge to `main`, then
+To release: set `VERSION` in [src/app/version.py](src/app/version.py), merge to `main`, then
 
 ```bash
 git tag v1.2.0 && git push origin v1.2.0

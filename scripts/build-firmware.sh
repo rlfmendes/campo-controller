@@ -41,7 +41,14 @@ if ! command -v arm-none-eabi-gcc >/dev/null; then
     docker build -q -t "$IMAGE" -f scripts/firmware.Dockerfile scripts >/dev/null
   fi
   echo ">> building inside Docker"
+  # Git in the container may not trust the mounted checkout: read the
+  # commit (shown in the web pages' footer) here and pass it in.
+  if command -v python3 >/dev/null; then
+    # shellcheck disable=SC2046
+    export $(python3 scripts/stage.py --env)
+  fi
   exec docker run --rm -v "$ROOT:/work" -w /work -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    -e CAMPO_COMMIT -e CAMPO_COMMIT_DATE -e CAMPO_DIRTY \
     "$IMAGE" scripts/build-firmware.sh "$NAME"
 fi
 
@@ -83,7 +90,7 @@ done
 make -s -C "$MP/mpy-cross" -j"$JOBS" >/dev/null
 
 echo ">> [$NAME] staging app"
-python3 scripts/stage.py build/stage >/dev/null
+python3 scripts/stage.py build/stage | sed 's/^/   /'
 
 BNAME="CAMPO_CONTROLLER_$(echo "$NAME" | tr '[:lower:]' '[:upper:]')"
 echo ">> [$NAME] generating board $BNAME from $UPSTREAM"

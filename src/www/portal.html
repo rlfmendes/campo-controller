@@ -48,6 +48,7 @@ summary{cursor:pointer;color:var(--slate);font-size:14px;font-weight:700;margin-
 .done p{color:var(--slate);font-size:15px}
 .foot{text-align:center;margin-top:20px;font-size:14px;font-weight:700}
 .foot a,.done a{color:var(--navy)}
+.ver{text-align:center;margin-top:10px;font-size:12px;color:var(--slate);font-variant-numeric:tabular-nums}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px}
 @keyframes s{to{transform:rotate(360deg)}}
 </style>
@@ -86,6 +87,7 @@ summary{cursor:pointer;color:var(--slate);font-size:14px;font-weight:700;margin-
     </div>
   </div>
   <div class="foot"><a href="/dashboard">Open the I/O dashboard →</a></div>
+  <div class="ver" id="ver"></div>
 </div>
 <script>
 const $=s=>document.querySelector(s);
@@ -104,6 +106,8 @@ const reasons={connect_failed:'Could not connect to the saved WiFi network. Chec
 fetch('/api/status').then(r=>r.json()).then(s=>{
   $('#dev').textContent=s.network.mode==='portal'?'You are on the setup network '+s.network.ssid+'.':'Currently connected to '+s.network.ssid+'.';
   $('#host').value=s.device.name;
+  const d=s.device,b=d.build||{version:d.version};
+  $('#ver').textContent='Firmware v'+b.version+(b.commit?' · commit '+b.commit+(b.dirty?'-dirty':''):'')+(b.commit_date?' · '+b.commit_date:'')+(d.board&&d.board.model?' · '+d.board.model:'');
   const msg=(reasons[s.portal_reason]||'')+(s.network.last_error?' ('+s.network.last_error+')':'')+(s.portal_reason==='connect_failed'&&s.auth_required?' Changing the network needs the API key, or hold the USER button for 5 s.':'');
   if(msg.trim()){$('#note').textContent=msg;$('#note').style.display='block'}
   if(s.network.mode!=='portal'&&s.network.ssid)$('#ssid').value=s.network.ssid;

@@ -15,8 +15,9 @@ from .ble import BLE
 from .expansion import Expansions
 from .leds import Leds
 from .modbus import ModbusMap, ModbusTCP, ModbusRTU
+from . import version
+from .version import VERSION
 
-VERSION = "1.2.0"
 LONG_PRESS_MS = 5000
 SAMPLE_MS = 50  # input sampling period (pulse counting up to ~10 Hz)
 WDT_MS = 16000
@@ -108,6 +109,7 @@ class App:
             "name": self.cfg["hostname"],
             "id": self.uid,
             "version": VERSION,
+            "build": version.build(),
             "micropython": "%d.%d.%d" % sys.implementation.version[:3],
             "platform": machine,
             "board": boards.describe(boards.BOARD),
@@ -252,7 +254,7 @@ class App:
         from .web import build_server
         from .opcua import OPCUAServer
 
-        print("campo-controller: firmware", VERSION, "simulated" if self.sim else "")
+        print("campo-controller: firmware", version.label(), "simulated" if self.sim else "")
         asyncio.create_task(self.leds.run())  # running light while starting
         forced = ""
         if file_exists(config.PORTAL_FLAG):
