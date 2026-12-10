@@ -30,6 +30,8 @@ button{font:inherit;cursor:pointer}
 .btn{border:2px solid var(--navy);background:transparent;color:var(--navy);border-radius:999px;padding:8px 18px;font-weight:700;font-size:14px;text-decoration:none;display:inline-block}
 .btn.pri{background:var(--navy);color:var(--bg)}
 .btn:hover{border-color:var(--gold)}
+.btn.danger{border-color:var(--err);color:var(--err)}
+.btn.danger:disabled{opacity:.45;cursor:not-allowed}
 .btn.gold{background:var(--gold);border-color:var(--gold);color:#171a22}
 main{padding-top:8px;padding-bottom:64px}
 .eyebrow{display:flex;align-items:center;gap:12px;margin:40px 0 16px;font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--navy)}
@@ -274,6 +276,11 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
     <label>Topic prefix</label><input name="mq_prefix">
     <label class="chk"><input type="checkbox" name="mq_discovery"> Home Assistant discovery</label>
   </details>
+  <details id="fr"><summary>Factory reset</summary>
+    <p class="hint">Erases every saved setting on this device: WiFi network and password, names, API key, MQTT, Modbus, schedules, rules and counters. The firmware stays. The device restarts in setup mode and opens its <b>CampoController-XXXX</b> setup network, like a new one.</p>
+    <label for="frc">Type <b>RESET</b> to confirm</label><input id="frc" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div class="acts" style="margin-top:10px"><button class="btn danger" type="button" id="frgo" disabled>Erase all settings</button></div>
+  </details>
   <div class="acts">
     <a class="btn" href="/setup" style="margin-right:auto">WiFi setup</a>
     <button class="btn" value="cancel" formnovalidate>Cancel</button>
@@ -284,7 +291,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
 
 <script>
 const $=s=>document.querySelector(s);
-let cfg=null,ioState=null,busy=0,simShown=false;
+let cfg=null,ioState=null,busy=0,simShown=false,wiped=false;
 const key=()=>{try{return localStorage.getItem('opta_key')||''}catch(e){return ''}};
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
 async function api(path,method='GET',body){
@@ -347,6 +354,7 @@ function setupSim(){
 function fmtBuild(d){const b=d.build||{version:d.version};
   return 'Firmware v'+esc(b.version)+(b.commit?' · commit <code title="Built from git commit '+esc(b.commit)+(b.dirty?' with local changes':'')+'">'+esc(b.commit)+(b.dirty?'-dirty':'')+'</code>':'')+(b.commit_date?' · '+esc(b.commit_date):'')+(d.simulated?' · emulator':'')}
 async function status(){
+  if(wiped)return;
   try{const s=await api('/api/status'),d=s.device,n=s.network;
     $('#name').textContent=d.name;document.title=d.name+' · Campo Controller · Campo Alegro Land Automation';
     const eth=n.ethernet&&n.ethernet.link,ok=n.mode==='sta'||eth;$('#netdot').className='dot '+(ok?'ok':'bad');
@@ -372,6 +380,7 @@ $('#setbtn').onclick=async()=>{
   f.ethernet.checked=!!cfg.ethernet;f.ble.checked=cfg.ble.enabled;f.watchdog.checked=cfg.watchdog;
   const m=cfg.modbus;f.mb_tcp.checked=m.tcp;f.mb_port.value=m.port;f.mb_unit.value=m.unit;f.mb_rtu.checked=!!m.rtu;f.mb_baud.value=m.baud;f.mb_parity.value=m.parity;
   const q=cfg.mqtt;f.mq_enabled.checked=q.enabled;f.mq_host.value=q.host;f.mq_port.value=q.port;f.mq_user.value=q.user;f.mq_password.value='';f.mq_password.placeholder=q.password?'set':'';f.mq_prefix.value=q.prefix;f.mq_discovery.checked=q.discovery;
+  $('#frc').value='';$('#frgo').disabled=true;$('#fr').open=false;
   $('#dlg').showModal()};
 $('#dlg').addEventListener('close',async()=>{
   if($('#dlg').returnValue!=='save')return;const f=$('#form');
@@ -384,6 +393,15 @@ $('#dlg').addEventListener('close',async()=>{
   body.mqtt={enabled:f.mq_enabled.checked,host:f.mq_host.value.trim(),port:+f.mq_port.value,user:f.mq_user.value,prefix:f.mq_prefix.value.trim()||'campo',discovery:f.mq_discovery.checked};
   if(f.mq_password.value)body.mqtt.password=f.mq_password.value;
   try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm(`Some changes take effect after a restart. Restart the ${board.short} now?`))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
+$('#frc').addEventListener('input',e=>{$('#frgo').disabled=e.target.value.trim().toUpperCase()!=='RESET'});
+$('#frc').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+$('#frgo').addEventListener('click',async()=>{
+  if($('#frc').value.trim().toUpperCase()!=='RESET')return;const b=$('#frgo');b.disabled=true;
+  try{const r=await api('/api/factory-reset','POST',{confirm:'factory-reset'});
+    wiped=true;busy=1;try{localStorage.removeItem('opta_key')}catch(e){}
+    $('#dlg').close('cancel');
+    document.querySelector('main').innerHTML=`<div class="card" style="margin-top:40px"><h3 class="serif">Settings erased</h3><p>${esc(r.message)}</p><p class="hint">On a phone or laptop, join <b>${esc(r.setup_network)}</b>. The setup page opens by itself, or go to <code>http://192.168.4.1</code>.</p></div>`;
+  }catch(e){b.disabled=false;toast('Failed: '+e.message)}});
 function renderLeds(l){
   const set=(el,lit,pat,cls)=>{el.className='led '+cls+(lit?' lit':'')+(pat==='blink'||pat==='fast'?' '+pat:'')};
   $('#l-text').textContent=l.text;

@@ -99,6 +99,14 @@ At the bottom of the dashboard, **Device & integration** lists the firmware vers
 - [MQTT and Home Assistant](../README.md#mqtt-and-home-assistant)
 - [Bluetooth LE](../README.md#bluetooth-le)
 
+## Start over (factory reset)
+
+**Settings → Factory reset** erases everything the device has saved: the WiFi network and password, names, API key, MQTT, Modbus, schedules, rules and counters. Type `RESET` and tap **Erase all settings**. The firmware stays. The device restarts and opens its `CampoController-XXXX` setup network, as in step 2, even with an Ethernet cable plugged in. If an API key is set, the reset needs it. From a script:
+
+```bash
+curl -X POST -H 'X-API-Key: <key>' -d '{"confirm":"factory-reset"}' http://<hostname>.local/api/factory-reset
+```
+
 ## Troubleshooting
 
 | Symptom | What to do |
@@ -106,5 +114,6 @@ At the bottom of the dashboard, **Device & integration** lists the firmware vers
 | No `CampoController-XXXX` network | Hold USER for 5 s. If the reset LED is solid green, the Opta is already online: look for it in your router or at `http://campo-controller.local`. |
 | `.local` address doesn't open | Some networks and older Android phones don't support mDNS. Use the IP address from your router. |
 | The setup page asks for an API key | The Opta has a key and opened the setup network by itself because its WiFi was down. Enter the key, or hold USER for 5 s to set up without it. |
+| Forgot the API key | Without the key the device can't be reset from the network. Connect USB, run `mpremote rm :/flash/config.json` and press RESET: it starts in setup mode with default settings. |
 | Reset LED blinks red fast | The app hit an error and restarts in 5 s. If it keeps happening, connect USB, run `make repl` and [open an issue](../../../issues/new/choose) with the log. |
 | `dfu-util` finds no device | Use a data cable, double-press RESET until the green LED fades, and on Windows install the WinUSB driver with Zadig. |

@@ -575,6 +575,27 @@ def build_server(app):
         asyncio.create_task(later())
         return {"ok": True}
 
+    @srv.route("POST", "/api/factory-reset")
+    def factory_reset(req):
+        # Same protection as every other setting (API key, cross-site check
+        # in before()), plus an explicit confirmation in the body so a stray
+        # or replayed POST can't wipe the device.
+        require_key(req)
+        body = req.json()
+        if not isinstance(body, dict) or body.get("confirm") != "factory-reset":
+            raise HTTPError(400, 'send {"confirm": "factory-reset"} to erase all settings')
+
+        async def later():
+            await asyncio.sleep(1)  # let the response go out first
+            app.factory_reset()
+
+        asyncio.create_task(later())
+        return {
+            "ok": True,
+            "message": "Erasing all settings. The device restarts into setup mode: join the %s WiFi network." % app.wifi.default_ap_ssid,
+            "setup_network": app.wifi.default_ap_ssid,
+        }
+
     # -- emulator only ------------------------------------------------
     if app.sim:
 
