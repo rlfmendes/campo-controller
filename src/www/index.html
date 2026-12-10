@@ -92,6 +92,8 @@ input:focus{outline:2px solid var(--gold);outline-offset:-1px}
 .off-banner{display:none;background:var(--err);color:#fff;text-align:center;padding:7px;font-size:14px;font-weight:700}
 .offline .off-banner{display:block}
 footer{text-align:center;color:var(--slate);font-size:13px;padding:28px 0}
+footer .ver{margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums}
+footer code{font-size:12px}
 .cnt{margin-top:10px;font-size:13px;color:var(--slate);font-weight:700;display:flex;justify-content:space-between}
 .cnt b{color:var(--ink);font-variant-numeric:tabular-nums}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px}
@@ -238,7 +240,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
     </div>
   </div>
 </div></section>
-<footer>Campo Controller · Campo Alegro Land Automation · runs on <span id="model">Arduino Opta</span></footer>
+<footer>Campo Controller · Campo Alegro Land Automation · runs on <span id="model">Arduino Opta</span><div class="ver" id="ver"></div></footer>
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
   <h3 class="serif">Settings</h3>
@@ -341,6 +343,9 @@ function setupSim(){
   const hold=$('#hold');const press=p=>{hold.classList.toggle('down',p);api('/api/sim/button','POST',{pressed:p}).catch(()=>{})};
   hold.onpointerdown=e=>{e.preventDefault();hold.setPointerCapture(e.pointerId);press(true)};
   hold.onpointerup=hold.onpointercancel=()=>press(false)}
+// Footer: firmware version and the git commit it was built from (src/app/version.py).
+function fmtBuild(d){const b=d.build||{version:d.version};
+  return 'Firmware v'+esc(b.version)+(b.commit?' · commit <code title="Built from git commit '+esc(b.commit)+(b.dirty?' with local changes':'')+'">'+esc(b.commit)+(b.dirty?'-dirty':'')+'</code>':'')+(b.commit_date?' · '+esc(b.commit_date):'')+(d.simulated?' · emulator':'')}
 async function status(){
   try{const s=await api('/api/status'),d=s.device,n=s.network;
     $('#name').textContent=d.name;document.title=d.name+' · Campo Controller · Campo Alegro Land Automation';
@@ -348,6 +353,7 @@ async function status(){
     $('#nettxt').textContent=eth?`Ethernet · ${n.ethernet.ip}`:n.mode==='sta'?`${n.ssid} · ${n.ip}${n.rssi!=null?' · '+n.rssi+' dBm':''}`:n.mode==='portal'?'Setup mode · '+n.ssid:n.mode;
     $('#opc').textContent=d.simulated?`opc.tcp://${location.hostname}:${s.opcua.url.split(':').pop()}`:s.opcua.url;
     $('#opcs').textContent=s.opcua.sessions;$('#opcauth').textContent=s.opcua.auth;
+    $('#ver').innerHTML=fmtBuild(d);
     const ke=(k,v)=>kv(k,esc(v));$('#dev').innerHTML=ke('Board',board.model)+ke('Hostname',d.name)+ke('IP address',n.ip)+ke('Uptime',fmtUp(d.uptime))+ke('Firmware',d.version+(d.simulated?' (emulator)':''))+ke('MicroPython',d.micropython)+ke('Free memory',d.mem_free==null?'–':(d.mem_free/1024).toFixed(0)+' KB');
     const host=location.host,auth=s.auth_required?' -H "X-API-Key: …"':'';
     $('#curl').textContent=`curl http://${host}/api/io\ncurl -X PUT${auth} -d '{"state":true}' \\\n  http://${host}/api/outputs/1`;

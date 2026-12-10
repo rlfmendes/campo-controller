@@ -531,10 +531,10 @@ def build_space(app):
         e.string("urn:campoalegro:campo-controller")  # BuildInfo.ProductUri
         e.string("Arduino")
         e.string("Campo Controller OPC UA")
-        from .core import VERSION
+        from .version import VERSION, label
 
-        e.string(VERSION)
-        e.string(VERSION)
+        e.string(VERSION)  # SoftwareVersion
+        e.string(label())  # BuildNumber: version + git commit
         e.i64(start)
         e.u32(0)
         e.ltext(None)

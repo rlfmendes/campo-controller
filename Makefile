@@ -15,6 +15,8 @@ BOARD     ?= opta
 BOARDS    := $(filter-out common,$(notdir $(wildcard boards/*)))
 VERSION_PIN := $(shell tr -d '[:space:]' < MICROPYTHON_VERSION)
 FIRMWARE  := firmware/campo-controller-$(BOARD)-$(VERSION_PIN).dfu
+# Git commit for the version footer of the web pages in the emulator (src/app/version.py).
+BUILD_ENV  = $(shell python3 scripts/stage.py --env)
 
 .PHONY: help venv emulator sim sim-portal test test-stage test-cpython firmware firmware-all flash deploy upgrade \
         repl flash-test firmware-latest firmware-version clean
@@ -52,12 +54,12 @@ $(MPY):
 sim: $(MPY)
 	@mkdir -p $(SIM_DIR)
 	@test -f $(SIM_DIR)/config.json || echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353,"modbus":{"port":1502},"wifi":{"ssid":"SimNet","password":"sim"}}' > $(SIM_DIR)/config.json
-	cd src && CAMPO_BOARD=$(BOARD) CAMPO_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
+	cd src && $(BUILD_ENV) CAMPO_BOARD=$(BOARD) CAMPO_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
 
 sim-portal: $(MPY)
 	@mkdir -p $(SIM_DIR)
 	@echo '{"http_port":$(SIM_HTTP),"opcua_port":$(SIM_OPCUA),"dns_port":5353,"modbus":{"port":1502}}' > $(SIM_DIR)/config.json
-	cd src && CAMPO_BOARD=$(BOARD) CAMPO_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
+	cd src && $(BUILD_ENV) CAMPO_BOARD=$(BOARD) CAMPO_CONFIG=$(CURDIR)/$(SIM_DIR)/config.json ../$(MPY) main.py
 
 test: $(PY) $(MPY)
 	CAMPO_PY=$(CURDIR)/$(MPY) $(PY) -m pytest tests
