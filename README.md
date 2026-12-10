@@ -33,6 +33,27 @@ The six LEDs on the front report the status. The dashboard shows them live under
 | | filling 1 → 4 | USER button held; at 4 (5 s) the setup portal opens |
 | | all blinking with the others | Identify |
 
+## Flashing a prebuilt release
+
+You don't need a compiler to install Campo Controller. You need:
+
+- an **Arduino Opta WiFi** (AFX00002; the RS485 and Lite models have no WiFi/Bluetooth radio),
+- a **USB-C data cable** (some cables only charge),
+- **dfu-util** 0.10 or newer: `brew install dfu-util` (macOS), `sudo apt install dfu-util` (Debian/Ubuntu), or the Windows build from [dfu-util.sourceforge.net](https://dfu-util.sourceforge.net/) (Windows may also need the WinUSB driver for the Opta's bootloader, installable with [Zadig](https://zadig.akeo.ie/)).
+
+Then:
+
+1. Download `campo-controller-<version>-micropython-<mp>.dfu` from the [Releases](../../releases) page (or the `campo-controller-firmware` artifact of any [Build](../../actions/workflows/build.yml) run).
+2. Connect the Opta over USB and **double-press its RESET button**. The green LED starts fading in and out: it is in the bootloader.
+3. Flash it:
+   ```bash
+   dfu-util -w -a 0 -d 2341: -s :leave -D campo-controller-<version>-micropython-<mp>.dfu
+   ```
+   An error message as the board detaches at the end is normal, as long as `Download done` appears. Press RESET once if the green LED keeps fading.
+4. Join the `CampoController-XXXX` WiFi from a phone and pick your network (see below). No passwords, keys or other settings are built into the firmware: everything is entered on the device and stored in its `config.json`, which flashing a new version keeps.
+
+With a clone of this repository, `make flash FILE=<file.dfu>` does steps 2 and 3 for you.
+
 ## Quick start
 
 The app is built into a custom MicroPython firmware (`CAMPO_CONTROLLER`), see [Firmware](#firmware) for why.
@@ -229,3 +250,17 @@ scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmw
 - The setup portal retries the saved WiFi every `portal_timeout` seconds (default 600) if nobody is using it, so a router outage at power-up doesn't strand the device.
 - The emulator can pretend an Ethernet cable is plugged in: `OPTA_SIM_ETHERNET=1 make sim`. `OPTA_HISTORY_STEP=5` records history every 5 s instead of 5 min.
 - Checked on a physical Opta WiFi: boot, setup portal, WiFi join (retried up to 3 times; the first try sometimes fails), NTP clock, storage, the dashboard and LED state, and the startup of Modbus TCP, Bluetooth advertising and the watchdog. Relays, inputs, the physical LED colours, Ethernet, RS-485, MQTT against a real broker, a phone over Bluetooth and expansion modules are not yet checked on hardware.
+
+## Building
+
+`make firmware` needs `git`, `make`, `python3` and `arm-none-eabi-gcc` with newlib (`sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi`), or only Docker. The [Build workflow](.github/workflows/build.yml) runs the tests and builds the firmware on every push and pull request; pushing a tag such as `v1.0.0` publishes a GitHub release with the `.dfu` attached.
+
+## License
+
+The code in this repository is under the [MIT License](LICENSE).
+
+The firmware it builds (`.dfu`) also contains [MicroPython](https://github.com/micropython/micropython) (MIT) and the libraries MicroPython bundles for the Opta, each under its own license (see `lib/` in the MicroPython source tree). One of them matters for anyone distributing or using the firmware:
+
+- The **CYW43 WiFi/Bluetooth driver** (`lib/cyw43-driver`, Copyright (C) 2019-2022 George Robotics Pty Ltd) may be redistributed in source or binary form only **for personal benefit and not for any commercial purpose or monetary gain**. Commercial use needs a license from George Robotics (contact@georgerobotics.com.au). Redistributions in binary form must reproduce its copyright notice and conditions, so this section is part of every release.
+
+Arduino and Opta are trademarks of Arduino S.r.l.; this project is not affiliated with Arduino.

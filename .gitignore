@@ -6,3 +6,6 @@ __pycache__/
 .sim/
 firmware/
 build/
+.vscode/
+*.dfu
+config.json
