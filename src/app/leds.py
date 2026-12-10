@@ -1,4 +1,5 @@
-# Status codes on the Opta's six front LEDs.
+# Status codes on the status LEDs (Opta: six front LEDs; GIGA: the RGB
+# LED shows reset + USER, and has no LEDs 1-4).
 #
 #   reset LED (network)   green solid      online: WiFi joined or Ethernet link
 #                         green blinking   joining WiFi
@@ -12,7 +13,8 @@
 #                         filling 1..4     USER button held (portal at 4)
 #                         all blinking     identify (from the dashboard)
 from .compat import asyncio, ticks_ms, ticks_diff
-from .hw import NUM_RELAYS
+from .hw import NUM_QLEDS
+from .boards import BOARD
 
 TICK_MS = 100
 HOLD_MS = 5000  # same as core.LONG_PRESS_MS
@@ -42,7 +44,7 @@ class Leds:
         self._flash_until = ticks_ms() + 150
 
     def identify(self, seconds=10):
-        """Blink all six LEDs together, to find this Opta in a cabinet."""
+        """Blink all status LEDs together, to find this board in a cabinet."""
         self._identify_until = ticks_ms() + int(seconds * 1000)
 
     def _active(self, until):
@@ -53,12 +55,14 @@ class Leds:
         app = self.app
         w = app.wifi
         if self._active(self._identify_until):
-            return {
+            d = {
                 "reset": {"color": "green", "pattern": "blink"},
                 "user": {"pattern": "blink"},
-                "q": {"mode": "identify", "pattern": "blink"},
                 "text": "Identifying: all LEDs blink together",
             }
+            if NUM_QLEDS:
+                d["q"] = {"mode": "identify", "pattern": "blink"}
+            return d
         # reset LED: network
         if w.lan_up():
             reset = {"color": "green", "pattern": "solid"}
@@ -75,7 +79,7 @@ class Leds:
         # USER LED
         if app.button_ms > 0:
             user = {"pattern": "solid"}
-            text = "USER button held: setup portal in %.0f s" % max(0, (HOLD_MS - app.button_ms) / 1000)
+            text = "%s button held: setup portal in %.0f s" % (BOARD.BUTTON_NAME, max(0, (HOLD_MS - app.button_ms) / 1000))
         elif w.mode == "portal":
             user = {"pattern": "blink"}
             text = "Setup mode: join WiFi '%s'" % w.ap_ssid
@@ -83,15 +87,18 @@ class Leds:
             user = {"pattern": "flash"}
         else:
             user = {"pattern": "off"}
-        # LEDs 1-4
+        # LEDs 1-4 (Opta only)
         if app.button_ms > 0:
-            q = {"mode": "countdown", "lit": min(NUM_RELAYS, app.button_ms * NUM_RELAYS // HOLD_MS + 1)}
+            q = {"mode": "countdown", "lit": min(NUM_QLEDS, app.button_ms * NUM_QLEDS // HOLD_MS + 1)}
         elif self.starting:
             q = {"mode": "startup"}
             text = "Starting up · " + text
         else:
             q = {"mode": "relays"}
-        return {"reset": reset, "user": user, "q": q, "text": text}
+        d = {"reset": reset, "user": user, "text": text}
+        if NUM_QLEDS:
+            d["q"] = q
+        return d
 
     # ---- drive the hardware -------------------------------------------
     def render(self, d=None):
@@ -103,28 +110,29 @@ class Leds:
         io.led("green", on and r["color"] == "green")
         io.led("red", on and r["color"] == "red")
         io.led("user", _lit(d["user"]["pattern"], n))
+        if "q" not in d:
+            return
         q = d["q"]
         mode = q["mode"]
         if mode == "relays":
             if not io.q_follow:
                 io.q_leds(None)
         elif mode == "identify":
-            io.q_leds([_lit("blink", n)] * NUM_RELAYS)
+            io.q_leds([_lit("blink", n)] * NUM_QLEDS)
         elif mode == "startup":
-            k = (n // 2) % NUM_RELAYS
-            io.q_leds([i == k for i in range(NUM_RELAYS)])
+            k = (n // 2) % NUM_QLEDS
+            io.q_leds([i == k for i in range(NUM_QLEDS)])
         elif mode == "countdown":
-            io.q_leds([i < q["lit"] for i in range(NUM_RELAYS)])
+            io.q_leds([i < q["lit"] for i in range(NUM_QLEDS)])
 
     def state(self):
         d = self.describe()
         io = self.app.io
-        d["now"] = {
-            "red": io.led_on["red"],
-            "green": io.led_on["green"],
-            "user": io.led_on["user"],
-            "q": list(io.led_on["q"]),
-        }
+        now = {"red": io.led_on["red"], "green": io.led_on["green"], "user": io.led_on["user"]}
+        if NUM_QLEDS:
+            now["q"] = list(io.led_on["q"])
+        d["now"] = now
+        d["panel"] = BOARD.STATUS_LED  # "front" (Opta: 6 LEDs) or "rgb" (GIGA: one RGB LED)
         return d
 
     async def run(self):

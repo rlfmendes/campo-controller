@@ -27,9 +27,9 @@ Campo Controller is built for a **trusted local network**, the way most PLCs are
 | Modbus TCP (502) / RTU | No authentication (the protocol has none). Anyone who can reach the port can switch the relays. Turn it off (`modbus.tcp: false`) if you don't use it. |
 | MQTT | Plain TCP, no TLS. Use a broker on your own network with a username and password. Anyone who can publish to `<base>/relay/<n>/set` can switch the relays. |
 | Bluetooth LE | No pairing. With an API key set, writes need the key written to the auth characteristic first; the key travels unencrypted over the air. Turn Bluetooth off (`ble.enabled: false`) if you don't use it. |
-| USB | Full access (REPL, flashing). Anyone with physical access to the Opta can reflash it. |
+| USB | Full access (REPL, flashing). Anyone with physical access to the board can reflash it. |
 
-Secrets (WiFi password, API key, OPC UA and MQTT passwords) are stored in clear text in `config.json` on the Opta's internal flash. The REST API never returns them, only whether they are set.
+Secrets (WiFi password, API key, OPC UA and MQTT passwords) are stored in clear text in `config.json` on the board's internal flash. The REST API never returns them, only whether they are set.
 
 The dashboard and setup pages load their fonts from Google Fonts when the browser has internet access, so Google sees that a page was opened (not what's on it). Without internet they fall back to system fonts.
 
@@ -38,7 +38,7 @@ There are no over-the-air updates: new firmware is only installed over USB.
 ### Recommended setup
 
 - **Set an API key** right after setup (Settings › REST API key).
-- Keep the Opta on a trusted network or VLAN. **Never forward its ports to the internet.** For remote access use a VPN (WireGuard, Tailscale) or an MQTT broker you control.
-- Turn off the protocols you don't use: Modbus TCP (`modbus.tcp`), Bluetooth (`ble.enabled`), MQTT. Set `opcua_user` and `opcua_password` if OPC UA clients other than your own could reach the Opta.
-- Set `ap.password` if the Opta is somewhere strangers can get within WiFi range.
+- Keep the board on a trusted network or VLAN. **Never forward its ports to the internet.** For remote access use a VPN (WireGuard, Tailscale) or an MQTT broker you control.
+- Turn off the protocols you don't use: Modbus TCP (`modbus.tcp`), Bluetooth (`ble.enabled`), MQTT. Set `opcua_user` and `opcua_password` if OPC UA clients other than your own could reach the board.
+- Set `ap.password` if the board is somewhere strangers can get within WiFi range.
 - Wire safety interlocks (emergency stops, float switches that must cut a pump) in hardware, not only in rules or schedules.

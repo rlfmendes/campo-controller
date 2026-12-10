@@ -1,9 +1,10 @@
-# Small asyncio MQTT 3.1.1 client (QoS 0) publishing the Opta's I/O, with
+# Small asyncio MQTT 3.1.1 client (QoS 0) publishing the board's I/O, with
 # Home Assistant MQTT discovery.
 #
 #   <base>/status                    online / offline (retained, last will)
 #   <base>/relay/<n>                 ON / OFF (retained)
 #   <base>/relay/<n>/set             <- ON / OFF / TOGGLE
+#   (on boards whose outputs are not relays, e.g. the GIGA: <base>/output/<n>)
 #   <base>/input/<n>                 ON / OFF (retained)
 #   <base>/input/<n>/voltage         volts
 #   <base>/input/<n>/count           pulse counter (scaled)
@@ -14,6 +15,9 @@ import struct
 
 from .compat import asyncio, ticks_ms, ticks_diff
 from .hw import NUM_RELAYS, NUM_INPUTS
+from .boards import BOARD, output_word
+
+OUT = output_word(BOARD)  # topic word for outputs: "relay" (Opta) or "output" (GIGA)
 
 
 def _str(s):
@@ -131,7 +135,7 @@ class MQTT:
         self.connected = True
         self.last_error = ""
         print("mqtt: connected to", c["host"])
-        topic = self.base + "/relay/+/set"
+        topic = self.base + "/" + OUT + "/+/set"
         await self._send(_packet(0x82, struct.pack(">H", 1) + _str(topic) + b"\x00"))
         await self.publish(self.base + "/status", "online", True)
         if c["discovery"]:
@@ -173,7 +177,7 @@ class MQTT:
 
     def _on_message(self, topic, payload):
         parts = topic[len(self.base) + 1 :].split("/")
-        if len(parts) == 3 and parts[0] == "relay" and parts[2] == "set":
+        if len(parts) == 3 and parts[0] == OUT and parts[2] == "set":
             try:
                 i = int(parts[1]) - 1
             except ValueError:
@@ -196,7 +200,7 @@ class MQTT:
         i = int(i)
         b = self.base
         if kind == "relay":
-            await self.publish("%s/relay/%d" % (b, i + 1), "ON" if self.app.io.get_relay(i) else "OFF", True)
+            await self.publish("%s/%s/%d" % (b, OUT, i + 1), "ON" if self.app.io.get_relay(i) else "OFF", True)
         elif kind == "input":
             v, s = self.app.inputs_cache()[i]
             await self.publish("%s/input/%d" % (b, i + 1), "ON" if s else "OFF", True)
@@ -218,18 +222,18 @@ class MQTT:
             "identifiers": [uid],
             "name": app.cfg["hostname"],
             "manufacturer": "Campo Alegro Land Automation",
-            "model": "Campo Controller (Arduino Opta)",
+            "model": "Campo Controller (%s)" % BOARD.MODEL,
             "sw_version": app.version,
         }
         avail = self.base + "/status"
         for i in range(NUM_RELAYS):
             await self.publish(
-                "homeassistant/switch/%s/relay%d/config" % (uid, i + 1),
+                "homeassistant/switch/%s/%s%d/config" % (uid, OUT, i + 1),
                 {
                     "name": app.cfg["relay_names"][i],
-                    "unique_id": "%s_relay%d" % (uid, i + 1),
-                    "state_topic": "%s/relay/%d" % (self.base, i + 1),
-                    "command_topic": "%s/relay/%d/set" % (self.base, i + 1),
+                    "unique_id": "%s_%s%d" % (uid, OUT, i + 1),
+                    "state_topic": "%s/%s/%d" % (self.base, OUT, i + 1),
+                    "command_topic": "%s/%s/%d/set" % (self.base, OUT, i + 1),
                     "availability_topic": avail,
                     "device": dev,
                 },

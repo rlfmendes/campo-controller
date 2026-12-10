@@ -2,11 +2,13 @@
 # relays and set up WiFi without joining the portal network.
 #
 # Service      6f700000-0c5a-4b3e-9e15-0a1c5a1e0001
-#   relays     ...0002  read/write/notify  1 byte, bit n = relay n+1
-#   inputs     ...0003  read/notify        8 x uint16 mV (LE) + 1 byte state bitmask
+#   relays     ...0002  read/write/notify  outputs bitmask, bit n = output n+1
+#                                          (1 byte on the Opta, 2 on the GIGA; LE)
+#   inputs     ...0003  read/notify        M x uint16 mV (LE) + state bitmask
+#                                          (M = 8 + 1 byte on the Opta, 12 + 2 bytes on the GIGA)
 #   wifi       ...0004  write              JSON {"ssid": "...", "password": "..."}
 #   auth       ...0005  write              the REST API key (when one is set)
-#   info       ...0006  read               JSON {name, ip, version}
+#   info       ...0006  read               JSON {name, ip, version, board, outputs, inputs}
 #
 # When an API key is configured, writes are refused until the client has
 # written the key to the auth characteristic on this connection.
@@ -15,6 +17,7 @@ import struct
 
 from .compat import asyncio
 from .hw import NUM_RELAYS, NUM_INPUTS
+from .boards import BOARD
 
 _IRQ_CENTRAL_CONNECT = 1
 _IRQ_CENTRAL_DISCONNECT = 2
@@ -23,6 +26,11 @@ _IRQ_GATTS_WRITE = 3
 _F_READ = 0x02
 _F_WRITE = 0x08
 _F_NOTIFY = 0x10
+
+
+def _le(value, n):
+    """value as n little-endian bytes."""
+    return bytes((value >> (8 * k)) & 0xFF for k in range(n))
 
 
 def _uuid(n):
@@ -91,6 +99,13 @@ class BLE:
             self.ble.gatts_set_buffer(self.h_wifi, 160)
             self.ble.gatts_set_buffer(self.h_auth, 64)
             self.ble.gatts_set_buffer(self.h_info, 160)
+            # The GIGA's inputs value is 26 bytes: more than fits a notification
+            # at the default MTU (20 bytes), so offer a larger one. Reads work
+            # at any MTU.
+            try:
+                self.ble.config(mtu=128)
+            except Exception:
+                pass
             self.update_info()
             self.update()
             self._advertise()
@@ -109,7 +124,7 @@ class BLE:
         for i in range(NUM_RELAYS):
             if self.app.io.get_relay(i):
                 m |= 1 << i
-        return bytes([m])
+        return _le(m, (NUM_RELAYS + 7) // 8)
 
     def _input_value(self):
         samples = self.app.inputs_cache()
@@ -117,12 +132,14 @@ class BLE:
         for i, (_, s) in enumerate(samples):
             if s:
                 mask |= 1 << i
-        return struct.pack("<%dHB" % NUM_INPUTS, *([min(65535, int(v * 1000)) for v, _ in samples] + [mask]))
+        mv = struct.pack("<%dH" % NUM_INPUTS, *[min(65535, int(v * 1000)) for v, _ in samples])
+        return mv + _le(mask, (NUM_INPUTS + 7) // 8)
 
     def update_info(self):
         if not self.active and not self.available:
             return
-        info = {"name": self.app.cfg["hostname"], "ip": self.app.ip(), "version": self.app.version}
+        info = {"name": self.app.cfg["hostname"], "ip": self.app.ip(), "version": self.app.version,
+                "board": BOARD.NAME, "outputs": NUM_RELAYS, "inputs": NUM_INPUTS}
         self.ble.gatts_write(self.h_info, json.dumps(info).encode())
 
     def update(self, relays=True, inputs=True):
@@ -158,8 +175,11 @@ class BLE:
                 self.update(inputs=False)  # undo the client's write
                 return
             if handle == self.h_relays and value:
+                m = 0
+                for k, b in enumerate(value[: (NUM_RELAYS + 7) // 8]):
+                    m |= b << (8 * k)
                 for i in range(NUM_RELAYS):
-                    self.app.set_relay(i, bool(value[0] & (1 << i)), "ble")
+                    self.app.set_relay(i, bool(m & (1 << i)), "ble")
             elif handle == self.h_wifi:
                 try:
                     w = json.loads(value)

@@ -1,5 +1,5 @@
-# Storage self-test, run on the Opta with: mpremote run scripts/flash_test.py
-# ERASES the Opta's filesystem (app + config.json), formats it, then writes
+# Storage self-test, run on the board with: mpremote run scripts/flash_test.py
+# ERASES the board's filesystem (app + config.json), formats it, then writes
 # and re-reads 256 KB through the filesystem and 64 consecutive raw blocks.
 import os
 import pyb

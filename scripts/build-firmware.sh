@@ -1,21 +1,35 @@
 #!/usr/bin/env bash
-# Build the CAMPO_CONTROLLER firmware: MicroPython (version in ./MICROPYTHON_VERSION)
-# for the Arduino Opta with this app frozen in.
+# Build the Campo Controller firmware for one board, or all of them:
+# MicroPython (version in ./MICROPYTHON_VERSION) with this app frozen in.
 #
-# Differences from the stock ARDUINO_OPTA build:
+#   scripts/build-firmware.sh [opta|giga|all]      (default: opta)
+#
+# Each board lives in boards/<board>/: board.env (which MicroPython board
+# it is built from) and manifest.py (frozen modules). Its pins and features
+# are in src/app/boards/<board>.py. Changes from the stock MicroPython build:
 #   - filesystem on the MCU's internal flash (128 KB) instead of the external
 #     QSPI chip, which corrupts data on some Optas
 #   - the app and its web pages are frozen into the firmware
 #   - OpenAMP (M4 core RPC) removed to make room; Bluetooth stays
 #
-# Uses arm-none-eabi-gcc if installed (devcontainer), otherwise builds inside
-# Docker so nothing is installed on the host.
+# Uses arm-none-eabi-gcc if installed (devcontainer, CI), otherwise builds
+# inside Docker so nothing is installed on the host.
 #
-# Output: firmware/CAMPO_CONTROLLER-<version>.dfu
+# Output: firmware/campo-controller-<board>-<micropython version>.dfu
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 VERSION="$(tr -d '[:space:]' < MICROPYTHON_VERSION)"
+NAME="${1:-opta}"
+
+if [ "$NAME" = all ]; then
+  for b in boards/*/board.env; do
+    "$0" "$(basename "$(dirname "$b")")"
+  done
+  exit 0
+fi
+[ -f "boards/$NAME/board.env" ] || {
+  echo "unknown board '$NAME' (have: $(ls boards | grep -v common | tr '\n' ' '))" >&2; exit 1; }
 
 if ! command -v arm-none-eabi-gcc >/dev/null; then
   command -v docker >/dev/null || { echo "need arm-none-eabi-gcc or Docker" >&2; exit 1; }
@@ -26,9 +40,11 @@ if ! command -v arm-none-eabi-gcc >/dev/null; then
   fi
   echo ">> building inside Docker"
   exec docker run --rm -v "$ROOT:/work" -w /work -u "$(id -u):$(id -g)" -e HOME=/tmp \
-    "$IMAGE" scripts/build-firmware.sh "$@"
+    "$IMAGE" scripts/build-firmware.sh "$NAME"
 fi
 
+# shellcheck disable=SC1090
+. "boards/$NAME/board.env"
 TOOLS="$ROOT/.tools/$(uname -s)-$(uname -m)"
 MP="$TOOLS/micropython-fw"
 JOBS="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)"
@@ -37,47 +53,56 @@ if [ "$(cat "$MP/.version" 2>/dev/null)" != "$VERSION" ]; then
   echo ">> fetching MicroPython $VERSION"
   rm -rf "$MP"
   git clone -q --depth 1 --branch "$VERSION" https://github.com/micropython/micropython.git "$MP"
-  make -s -C "$MP/ports/stm32" BOARD=ARDUINO_OPTA submodules >/dev/null
   echo "$VERSION" > "$MP/.version"
+fi
+# Submodules for this board (the Opta and the GIGA need the same ones).
+if [ ! -f "$MP/.submodules-$UPSTREAM" ]; then
+  make -s -C "$MP/ports/stm32" BOARD="$UPSTREAM" submodules >/dev/null
+  touch "$MP/.submodules-$UPSTREAM"
 fi
 make -s -C "$MP/mpy-cross" -j"$JOBS" >/dev/null
 
-echo ">> staging app"
+echo ">> [$NAME] staging app"
 python3 scripts/stage.py build/stage >/dev/null
 
-echo ">> generating board CAMPO_CONTROLLER"
-BOARD="$ROOT/build/board/CAMPO_CONTROLLER"
+BNAME="CAMPO_CONTROLLER_$(echo "$NAME" | tr '[:lower:]' '[:upper:]')"
+echo ">> [$NAME] generating board $BNAME from $UPSTREAM"
+BOARD="$ROOT/build/board/$BNAME"
 rm -rf "$BOARD"
 mkdir -p "$(dirname "$BOARD")"
-cp -r "$MP/ports/stm32/boards/ARDUINO_OPTA" "$BOARD"
+cp -r "$MP/ports/stm32/boards/$UPSTREAM" "$BOARD"
 H="$BOARD/mpconfigboard.h"
 grep -q 'MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE    (0)' "$H" || { echo "mpconfigboard.h changed upstream; update this script" >&2; exit 1; }
 sed -i 's/MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE    (0)/MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE    (1)/' "$H"
-sed -i 's/#define MICROPY_HW_BOARD_NAME.*/#define MICROPY_HW_BOARD_NAME       "Campo Controller (Arduino Opta)"/' "$H"
-cat >> "$H" <<'EOF'
+sed -i "s/#define MICROPY_HW_BOARD_NAME.*/#define MICROPY_HW_BOARD_NAME       \"Campo Controller ($TITLE)\"/" "$H"
+# ROMFS (GIGA) lives on the QSPI flash, which isn't used any more.
+sed -i 's/#define MICROPY_HW_ROMFS_ENABLE_EXTERNAL_QSPI .*/#define MICROPY_HW_ROMFS_ENABLE_EXTERNAL_QSPI       (0)/; s/#define MICROPY_HW_ROMFS_ENABLE_PART0 .*/#define MICROPY_HW_ROMFS_ENABLE_PART0               (0)/' "$H"
+cat >> "$H" <<'EOH'
 
 // campo-controller: frozen boot hook (writes main.py, USB serial only)
-#define MICROPY_BOARD_FROZEN_BOOT_FILE "opta_boot.py"
-EOF
+#define MICROPY_BOARD_FROZEN_BOOT_FILE "campo_boot.py"
+EOH
 # The QSPI block device isn't used any more.
 sed -i '1i #include "py/mpconfig.h"\n#if !MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE' "$BOARD/bdev.c"
 echo '#endif' >> "$BOARD/bdev.c"
 MK="$BOARD/mpconfigboard.mk"
 # Bluetooth stays (NimBLE); the M4 core RPC (OpenAMP) isn't used: drop it for space.
 sed -i 's/^MICROPY_PY_OPENAMP = 1/MICROPY_PY_OPENAMP = 0/; s/^MICROPY_PY_OPENAMP_REMOTEPROC = 1/MICROPY_PY_OPENAMP_REMOTEPROC = 0/' "$MK"
-cp board/manifest.py board/opta_boot.py "$BOARD/"
+cp "boards/$NAME/manifest.py" boards/common/campo_boot.py "$BOARD/"
+printf '# Generated by scripts/build-firmware.sh: which board profile the app uses.\nNAME = "%s"\n' "$NAME" > "$BOARD/campo_board.py"
 cp -r build/stage/app "$BOARD/app"
 
-echo ">> compiling firmware (a few minutes)"
+echo ">> [$NAME] compiling firmware (a few minutes)"
 # Always a clean build: dependency files written through Docker's file
 # sharing sometimes end up truncated, which breaks incremental builds.
-rm -rf "$ROOT/build/fw"
-make -s -C "$MP/ports/stm32" BOARD=CAMPO_CONTROLLER BOARD_DIR="$BOARD" BUILD="$ROOT/build/fw" -j"$JOBS" \
+OUTDIR="$ROOT/build/fw-$NAME"
+rm -rf "$OUTDIR"
+make -s -C "$MP/ports/stm32" BOARD="$BNAME" BOARD_DIR="$BOARD" BUILD="$OUTDIR" -j"$JOBS" \
   MICROPY_MANIFEST_ARDUINO_LIB_DIR="$MP/lib/arduino-lib" >/dev/null
 
 mkdir -p firmware
-OUT="firmware/CAMPO_CONTROLLER-$VERSION.dfu"
-cp build/fw/firmware.dfu "$OUT"
-TEXT=$(arm-none-eabi-size build/fw/firmware.elf | awk 'NR==2{print $1+$2}')
-echo ">> done: $OUT"
-echo "   code size $((TEXT / 1024)) KB of 1280 KB"
+OUT="firmware/campo-controller-$NAME-$VERSION.dfu"
+cp "$OUTDIR/firmware.dfu" "$OUT"
+TEXT=$(arm-none-eabi-size "$OUTDIR/firmware.elf" | awk 'NR==2{print $1+$2}')
+echo ">> [$NAME] done: $OUT"
+echo "   code size $((TEXT / 1024)) KB of $FLASH_KB KB"

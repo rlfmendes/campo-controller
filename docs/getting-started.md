@@ -2,17 +2,19 @@
 
 This guide takes a new Arduino Opta WiFi from the box to a working dashboard: flash the firmware, connect it to your WiFi, then name, switch and automate its outputs.
 
+On an **Arduino GIGA R1 WiFi** the steps are the same with the `campo-controller-giga-…dfu` file; read the [GIGA guide](boards/giga.md) first for wiring, the BOOT0 button and the RGB status LED.
+
 > The screenshots were taken from the real firmware running in the emulator (`make sim`), so a few values look different on a device: the IP address shows `127.0.0.1` and the firmware is labelled *(emulator)*. Pages and controls are the same.
 
 ## 1. Flash the firmware
 
 You need an **Arduino Opta WiFi** (AFX00002), a USB-C data cable and [dfu-util](https://dfu-util.sourceforge.net/) (`brew install dfu-util` or `sudo apt install dfu-util`).
 
-1. Download the latest `campo-controller-<version>-micropython-<mp>.dfu` from the [Releases](../../../releases/latest) page. Optionally check it against `SHA256SUMS.txt` from the same page: `sha256sum -c SHA256SUMS.txt`.
+1. Download the latest `campo-controller-opta-<version>-micropython-<mp>.dfu` from the [Releases](../../../releases/latest) page. Optionally check it against `SHA256SUMS.txt` from the same page: `sha256sum -c SHA256SUMS.txt`.
 2. Connect the Opta over USB and **double-press RESET**. The green LED fades in and out: the Opta is waiting for firmware.
 3. Flash it:
    ```bash
-   dfu-util -w -a 0 -d 2341: -s :leave -D campo-controller-<version>-micropython-<mp>.dfu
+   dfu-util -w -a 0 -d 2341: -s :leave -D campo-controller-opta-<version>-micropython-<mp>.dfu
    ```
    An error as the board detaches at the end is normal as long as `Download done` appears.
 

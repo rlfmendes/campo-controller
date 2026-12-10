@@ -8,7 +8,7 @@ def test_io_snapshot(device):
 
 def test_set_single_output(device):
     st, out = device.put("/api/outputs/2", {"state": True})
-    assert st == 200 and out == {"id": 2, "name": "Relay 2", "state": True}
+    assert st == 200 and out == {"id": 2, "label": "Q2", "name": "Relay 2", "state": True}
     assert device.get("/api/outputs/2")[1]["state"] is True
     st, out = device.post("/api/outputs/2", {"state": "toggle"})
     assert out["state"] is False

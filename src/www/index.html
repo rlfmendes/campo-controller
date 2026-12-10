@@ -124,6 +124,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
 .face{display:flex;gap:22px;align-items:flex-end;padding:16px 20px;border-radius:14px;background:linear-gradient(#eef0f3,#dfe2e7);border:1px solid #c9cdd4;color:#3b404a;flex:none}
 .lg{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .lg .bt{width:26px;height:14px;border-radius:7px;background:#b9bec7;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.nm{display:flex;gap:6px;align-items:center}.nm input{flex:1;min-width:0}.nm span{min-width:28px;font-size:12px;font-weight:800;color:var(--slate)}
 .qrow{display:flex;gap:14px;padding-left:18px;border-left:1px solid #c9cdd4}
 .led{width:14px;height:14px;border-radius:50%;background:#7d838d;box-shadow:inset 0 1px 2px rgba(0,0,0,.35);--c:#7d838d}
 .led.lit{background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent),0 0 12px var(--c)}
@@ -153,11 +154,12 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
 </div></header>
 
 <main class="wrap">
-  <div class="eyebrow">— Front panel — <span class="sp"></span><button class="btn" id="ident" title="Blink all six LEDs for 10 s">Identify</button></div>
+  <div class="eyebrow">— Status LEDs — <span class="sp"></span><button class="btn" id="ident" title="Blink all status LEDs for 10 s">Identify</button></div>
   <div class="card">
     <div class="panel">
-      <div class="face" aria-label="Front LEDs">
+      <div class="face" aria-label="Status LEDs">
         <div class="lg"><span class="led" id="l-reset"></span><span class="bt"></span>Reset</div>
+        <div class="lg" id="l-rgbw" style="display:none"><span class="led" id="l-rgb"></span><span class="bt"></span>RGB LED</div>
         <div class="lg"><span class="led b" id="l-user"></span><span class="bt"></span>User</div>
         <div class="qrow" id="l-q"><div class="lg"><span class="led g"></span>1</div><div class="lg"><span class="led g"></span>2</div><div class="lg"><span class="led g"></span>3</div><div class="lg"><span class="led g"></span>4</div></div>
       </div>
@@ -165,22 +167,26 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
     </div>
     <details><summary>What the LEDs mean</summary>
       <table class="legendt">
-        <tr><td><span class="led g lit"></span></td><td>Reset LED green: online (WiFi joined or Ethernet cable connected)</td></tr>
-        <tr><td><span class="led g lit fast"></span></td><td>Reset LED blinking green: joining WiFi</td></tr>
-        <tr><td><span class="led r lit"></span></td><td>Reset LED red: no network</td></tr>
-        <tr><td><span class="led r lit fast"></span></td><td>Reset LED blinking red fast: the app hit an error and restarts in 5 s</td></tr>
-        <tr><td><span class="led b lit blink"></span></td><td>User LED blinking blue: setup mode. Join the <code>CampoController-XXXX</code> WiFi to configure</td></tr>
-        <tr><td><span class="led b lit"></span></td><td>User LED blue: USER button held. LEDs 1–4 fill up; at 4 (5 s) the setup portal opens</td></tr>
-        <tr><td><span class="led b lit"></span></td><td>User LED short flash: a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth)</td></tr>
-        <tr><td><span class="led g lit"></span><span class="led g lit"></span></td><td>LEDs 1–4: relay states. Running light while starting up; all blinking with the other LEDs = Identify</td></tr>
+        <tr class="frontonly"><td><span class="led g lit"></span></td><td>Reset LED green: online (WiFi joined or Ethernet cable connected)</td></tr>
+        <tr class="frontonly"><td><span class="led g lit fast"></span></td><td>Reset LED blinking green: joining WiFi</td></tr>
+        <tr class="frontonly"><td><span class="led r lit"></span></td><td>Reset LED red: no network</td></tr>
+        <tr class="frontonly"><td><span class="led r lit fast"></span></td><td>Reset LED blinking red fast: the app hit an error and restarts in 5 s</td></tr>
+        <tr class="frontonly"><td><span class="led b lit blink"></span></td><td>User LED blinking blue: setup mode. Join the <code>CampoController-XXXX</code> WiFi to configure</td></tr>
+        <tr class="frontonly"><td><span class="led b lit"></span></td><td>User LED blue: USER button held. LEDs 1–4 fill up; at 4 (5 s) the setup portal opens</td></tr>
+        <tr class="frontonly"><td><span class="led b lit"></span></td><td>User LED short flash: a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth)</td></tr>
+        <tr class="qonly"><td><span class="led g lit"></span><span class="led g lit"></span></td><td>LEDs 1–4: relay states. Running light while starting up; all blinking with the other LEDs = Identify</td></tr>
+        <tr class="rgbonly" style="display:none"><td><span class="led g lit"></span></td><td>Green: online over WiFi. Blinking green: joining WiFi</td></tr>
+        <tr class="rgbonly" style="display:none"><td><span class="led r lit"></span></td><td>Red: no network. Blinking red fast: the app hit an error and restarts in 5 s</td></tr>
+        <tr class="rgbonly" style="display:none"><td><span class="led b lit blink"></span></td><td>Blue blinking (mixed with red/green): setup mode. Join the <code>CampoController-XXXX</code> WiFi to configure</td></tr>
+        <tr class="rgbonly" style="display:none"><td><span class="led b lit"></span></td><td>Blue: BOOT0 button held (5 s opens the setup portal; never hold it while resetting), or a short flash when a command switched an output</td></tr>
       </table>
     </details>
   </div>
 
-  <div class="eyebrow">— Outputs — <span class="sp"></span><button class="btn" id="alloff">All off</button></div>
+  <div class="eyebrow">— Outputs — <span class="muted" id="outhint"></span><span class="sp"></span><button class="btn" id="alloff">All off</button></div>
   <div class="grid outs" id="outs"></div>
 
-  <div class="eyebrow">— Inputs — <span class="sp"></span><span class="chip">USER button <span class="lamp" id="btn"></span></span></div>
+  <div class="eyebrow">— Inputs — <span class="muted" id="inhint"></span><span class="sp"></span><span class="chip"><span class="bname">USER</span> button <span class="lamp" id="btn"></span></span></div>
   <div class="grid ins" id="ins"></div>
 
   <div class="eyebrow">— Automation — <span class="sp"></span><span class="chip" id="clock">clock not set</span></div>
@@ -206,9 +212,9 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
 
   <div class="card sim" id="sim">
     <div class="eyebrow" style="margin:0 0 8px">— Simulator —</div>
-    <p>Running in the emulator. Drag the sliders to set input voltages, or hold the button to press the USER button (hold 5 s to open the setup portal).</p>
+    <p>Running in the emulator. Drag the sliders to set input voltages, or hold the button to press the <span class="bname">USER</span> button (hold 5 s to open the setup portal).</p>
     <div class="sliders" id="sliders"></div>
-    <button class="btn hold" id="hold">Hold USER button</button>
+    <button class="btn hold" id="hold">Hold <span class="bname">USER</span> button</button>
   </div>
 </main>
 
@@ -220,7 +226,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
       <div class="kv"><span>Endpoint</span><span><code id="opc">…</code></span></div>
       <div class="kv"><span>Security</span><span>None · <span id="opcauth">anonymous</span></span></div>
       <div class="kv"><span>Sessions</span><span id="opcs">0</span></div>
-      <div class="kv"><span>Nodes</span><span><code>ns=1;s=Relay1..4</code> <code>Input1..8</code></span></div>
+      <div class="kv"><span>Nodes</span><span id="opcnodes"><code>ns=1;s=Relay1..4</code> <code>Input1..8</code></span></div>
     </div>
     <div class="card"><h3 class="serif">Modbus</h3><div id="mb"></div></div>
     <div class="card"><h3 class="serif">MQTT</h3><div id="mq"></div></div>
@@ -232,7 +238,7 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
     </div>
   </div>
 </div></section>
-<footer>Campo Controller · Campo Alegro Land Automation · runs on Arduino Opta</footer>
+<footer>Campo Controller · Campo Alegro Land Automation · runs on <span id="model">Arduino Opta</span></footer>
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
   <h3 class="serif">Settings</h3>
@@ -248,15 +254,15 @@ dialog select{width:100%;font:inherit;font-size:15px;padding:11px 14px;border-ra
   </details>
   <details><summary>Time &amp; network</summary>
     <label>Time zone (minutes from UTC)</label><input name="tz_offset" type="number" min="-720" max="840" step="15">
-    <label class="chk"><input type="checkbox" name="ethernet"> Ethernet (DHCP)</label>
+    <label class="chk" id="ethopt"><input type="checkbox" name="ethernet"> Ethernet (DHCP)</label>
     <label class="chk"><input type="checkbox" name="ble"> Bluetooth LE</label>
     <label class="chk"><input type="checkbox" name="watchdog"> Hardware watchdog</label>
   </details>
   <details><summary>Modbus</summary>
     <label class="chk"><input type="checkbox" name="mb_tcp"> Modbus TCP server</label>
     <div class="row2"><div><label>TCP port</label><input name="mb_port" type="number" min="1" max="65535"></div><div><label>Unit id</label><input name="mb_unit" type="number" min="1" max="247"></div></div>
-    <label class="chk"><input type="checkbox" name="mb_rtu"> Modbus RTU on RS-485</label>
-    <div class="row2"><div><label>Baud rate</label><select name="mb_baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
+    <label class="chk" id="rtuopt"><input type="checkbox" name="mb_rtu"> Modbus RTU on RS-485</label>
+    <div class="row2" id="rturow"><div><label>Baud rate</label><select name="mb_baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></div>
     <div><label>Parity</label><select name="mb_parity"><option value="E">Even</option><option value="N">None</option><option value="O">Odd</option></select></div></div>
   </details>
   <details><summary>MQTT</summary>
@@ -287,31 +293,51 @@ async function api(path,method='GET',body){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function renderOuts(o){
   const el=$('#outs');
-  if(el.children.length!==o.length){el.innerHTML=o.map(x=>`<div class="card out" data-id="${x.id}" role="switch" tabindex="0"><div class="qn">Q${x.id}</div><div class="n"><div class="t serif"></div><div class="s"></div></div><div class="sw"></div></div>`).join('');
+  if(el.children.length!==o.length){el.innerHTML=o.map(x=>`<div class="card out" data-id="${x.id}" role="switch" tabindex="0"><div class="qn">${esc(x.label)}</div><div class="n"><div class="t serif"></div><div class="s"></div></div><div class="sw"></div></div>`).join('');
     el.querySelectorAll('.out').forEach(c=>{const f=()=>toggle(+c.dataset.id);c.onclick=f;c.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();f()}}})}
   o.forEach((x,i)=>{const c=el.children[i];c.classList.toggle('on',x.state);c.setAttribute('aria-checked',x.state);c.setAttribute('aria-label',x.name);c.querySelector('.t').textContent=x.name;c.querySelector('.s').textContent=x.state?'ON':'OFF'})}
 function renderIns(a){
   const el=$('#ins');
   if(el.children.length!==a.length)el.innerHTML=a.map(x=>`<div class="card in"><div class="top"><span class="t"></span><span class="lamp"></span></div><div class="v serif"></div><div class="bar"><i></i></div><div class="cnt"><span>Count</span><b></b></div></div>`).join('');
-  a.forEach((x,i)=>{const c=el.children[i];c.querySelector('.t').textContent=`I${x.id} · ${x.name}`;c.querySelector('.lamp').classList.toggle('on',x.state);
-    c.querySelector('.v').innerHTML=(x.voltage>10.5?'&gt;10':x.voltage.toFixed(2))+' <small>V</small>';c.querySelector('.bar i').style.width=Math.min(100,x.voltage*10)+'%';
+  a.forEach((x,i)=>{const c=el.children[i];c.querySelector('.t').textContent=`${x.label} · ${x.name}`;c.querySelector('.lamp').classList.toggle('on',x.state);
+    const R=board.inputs.range_v;c.querySelector('.v').innerHTML=(x.voltage>R*1.05?'&gt;'+R:x.voltage.toFixed(2))+' <small>V</small>';c.querySelector('.bar i').style.width=Math.min(100,x.voltage/R*100)+'%';
     const k=ioState&&ioState.counters&&ioState.counters[i];if(k)c.querySelector('.cnt b').textContent=(k.unit?(+k.value.toFixed(3))+' '+k.unit:k.count)})}
 async function toggle(id){
   const cur=ioState.outputs[id-1];cur.state=!cur.state;renderOuts(ioState.outputs);busy++;
   try{ioState.outputs[id-1]=await api('/api/outputs/'+id,'PUT',{state:cur.state})}catch(e){cur.state=!cur.state;toast('Failed: '+e.message)}
   busy--;renderOuts(ioState.outputs)}
-$('#alloff').onclick=async()=>{try{ioState.outputs=await api('/api/outputs','PUT',{states:[false,false,false,false]});renderOuts(ioState.outputs)}catch(e){toast('Failed: '+e.message)}};
+$('#alloff').onclick=async()=>{try{ioState.outputs=await api('/api/outputs','PUT',{states:ioState.outputs.map(()=>false)});renderOuts(ioState.outputs)}catch(e){toast('Failed: '+e.message)}};
 async function poll(){
   if(!document.hidden&&!busy){try{const r=await api('/api/io');ioState=r;if(!hsel.options.length)fillSel(r.inputs);renderOuts(r.outputs);renderIns(r.inputs);if(r.leds)renderLeds(r.leds);$('#btn').classList.toggle('on',r.button);document.body.classList.remove('offline')}catch(e){document.body.classList.add('offline')}}
   setTimeout(poll,500)}
+// The board this runs on (GET /api/board): its own outputs, inputs, LEDs,
+// button and peripherals. Everything below draws from it.
+let board={id:'opta',model:'Arduino Opta WiFi',short:'Opta',button:'USER',status_led:'front',relay_leds:true,
+  outputs:{count:4,kind:'relay',labels:['Q1','Q2','Q3','Q4']},inputs:{count:8,labels:['I1','I2','I3','I4','I5','I6','I7','I8'],range_v:10,max_v:24,kind:''},
+  peripherals:{ethernet:true,rs485:true,expansions:true},opcua:{outputs:['Relay1','Relay2','Relay3','Relay4'],inputs:[]}};
+function applyBoard(b){board=b;const p=b.peripherals,rgb=b.status_led==='rgb';
+  $('#model').textContent=b.model;
+  document.querySelectorAll('.bname').forEach(e=>e.textContent=b.button);
+  $('#l-q').style.display=b.relay_leds?'':'none';
+  $('#l-reset').parentNode.style.display=$('#l-user').parentNode.style.display=rgb?'none':'';
+  $('#l-rgbw').style.display=rgb?'':'none';
+  $('#ethopt').style.display=p.ethernet?'':'none';$('#rtuopt').style.display=$('#rturow').style.display=p.rs485?'':'none';
+  $('#form').input_threshold.max=b.inputs.max_v;
+  document.querySelectorAll('.qonly').forEach(e=>e.style.display=b.relay_leds?'':'none');
+  document.querySelectorAll('.frontonly').forEach(e=>e.style.display=rgb?'none':'');
+  document.querySelectorAll('.rgbonly').forEach(e=>e.style.display=rgb?'':'none');
+  const o=b.opcua.outputs;$('#opcnodes').innerHTML=`<code>ns=1;s=${o[0]}..${o.length}</code> <code>Input1..${b.inputs.count}</code>`;
+  $('#outhint').textContent=b.outputs.kind==='relay'?`${b.outputs.count} relays`:`${b.outputs.count} digital outputs (3.3 V) · pins ${b.outputs.labels[0]}–${b.outputs.labels[b.outputs.count-1]}`;
+  $('#inhint').textContent=`${b.inputs.count} inputs · ${b.inputs.kind}`}
+async function loadBoard(){try{applyBoard(await api('/api/board'))}catch(e){}}
 function fmtUp(s){const d=s/86400|0,h=s/3600%24|0,m=s/60%60|0;return (d?d+'d ':'')+(h?h+'h ':'')+m+'m'}
 function setupSim(){
   if(simShown)return;simShown=true;$('#sim').classList.add('show');
-  const cur=i=>ioState?Math.min(24,ioState.inputs[i].voltage):0;
-  $('#sliders').innerHTML=[...Array(8)].map((_,i)=>`<label class="sl"><span>I${i+1}</span><input type="range" min="0" max="24" step="0.1" value="${cur(i)}" data-i="${i}"><output>${cur(i).toFixed(1)} V</output></label>`).join('');
+  const mx=board.inputs.max_v,cur=i=>ioState?Math.min(mx,ioState.inputs[i].voltage):0;
+  $('#sliders').innerHTML=board.inputs.labels.map((l,i)=>`<label class="sl"><span>${esc(l)}</span><input type="range" min="0" max="${mx}" step="${mx<5?0.05:0.1}" value="${cur(i)}" data-i="${i}"><output>${cur(i).toFixed(1)} V</output></label>`).join('');
   let t=null;
   $('#sliders').addEventListener('input',e=>{const s=e.target;if(!s.dataset.i)return;s.nextElementSibling.textContent=(+s.value).toFixed(1)+' V';
-    clearTimeout(t);t=setTimeout(()=>{const v=Array(8).fill(null);document.querySelectorAll('#sliders input').forEach(x=>v[+x.dataset.i]=+x.value);api('/api/sim/inputs','POST',{voltages:v}).catch(()=>{})},60)});
+    clearTimeout(t);t=setTimeout(()=>{const v=Array(board.inputs.count).fill(null);document.querySelectorAll('#sliders input').forEach(x=>v[+x.dataset.i]=+x.value);api('/api/sim/inputs','POST',{voltages:v}).catch(()=>{})},60)});
   const hold=$('#hold');const press=p=>{hold.classList.toggle('down',p);api('/api/sim/button','POST',{pressed:p}).catch(()=>{})};
   hold.onpointerdown=e=>{e.preventDefault();hold.setPointerCapture(e.pointerId);press(true)};
   hold.onpointerup=hold.onpointercancel=()=>press(false)}
@@ -322,17 +348,7 @@ async function status(){
     $('#nettxt').textContent=eth?`Ethernet · ${n.ethernet.ip}`:n.mode==='sta'?`${n.ssid} · ${n.ip}${n.rssi!=null?' · '+n.rssi+' dBm':''}`:n.mode==='portal'?'Setup mode · '+n.ssid:n.mode;
     $('#opc').textContent=d.simulated?`opc.tcp://${location.hostname}:${s.opcua.url.split(':').pop()}`:s.opcua.url;
     $('#opcs').textContent=s.opcua.sessions;$('#opcauth').textContent=s.opcua.auth;
-    function renderLeds(l){
-  const set=(el,lit,pat,cls)=>{el.className='led '+cls+(lit?' lit':'')+(pat==='blink'||pat==='fast'?' '+pat:'')};
-  const r=l.reset;set($('#l-reset'),r.pattern!=='off',r.pattern,r.color==='red'?'r':'g');
-  set($('#l-user'),l.user.pattern!=='off',l.user.pattern,'b');
-  const q=l.q,row=$('#l-q'),leds=row.querySelectorAll('.led');row.classList.toggle('chase',q.mode==='startup');
-  leds.forEach((e,i)=>{const lit=q.mode==='relays'?ioState.outputs[i].state:q.mode==='countdown'?i<q.lit:q.mode==='identify';set(e,lit,q.mode==='identify'?'blink':'solid','g')});
-  $('#l-text').textContent=l.text;
-  $('#l-sub').textContent=q.mode==='relays'?'LEDs 1–4 show the relays.':q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?'Look for the Opta with all LEDs blinking.':'';}
-$('#ident').onclick=async()=>{try{renderLeds(await api('/api/identify','POST',{seconds:10}));toast('Blinking all LEDs for 10 s')}catch(e){toast('Failed: '+e.message)}};
-const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`;
-    $('#dev').innerHTML=kv('Hostname',d.name)+kv('IP address',n.ip)+kv('Uptime',fmtUp(d.uptime))+kv('Firmware',d.version+(d.simulated?' (emulator)':''))+kv('MicroPython',d.micropython)+kv('Free memory',d.mem_free==null?'–':(d.mem_free/1024).toFixed(0)+' KB');
+    const ke=(k,v)=>kv(k,esc(v));$('#dev').innerHTML=ke('Board',board.model)+ke('Hostname',d.name)+ke('IP address',n.ip)+ke('Uptime',fmtUp(d.uptime))+ke('Firmware',d.version+(d.simulated?' (emulator)':''))+ke('MicroPython',d.micropython)+ke('Free memory',d.mem_free==null?'–':(d.mem_free/1024).toFixed(0)+' KB');
     const host=location.host,auth=s.auth_required?' -H "X-API-Key: …"':'';
     $('#curl').textContent=`curl http://${host}/api/io\ncurl -X PUT${auth} -d '{"state":true}' \\\n  http://${host}/api/outputs/1`;
     renderServices(s.services,n);
@@ -343,12 +359,12 @@ $('#setbtn').onclick=async()=>{
   try{cfg=await api('/api/config')}catch(e){return toast(e.message)}
   const f=$('#form');f.hostname.value=cfg.hostname;f.input_threshold.value=cfg.input_threshold;f.api_key.value='';
   f.api_key.placeholder=cfg.api_key?'set':'not set';
-  $('#rn').innerHTML=cfg.relay_names.map((n,i)=>`<input data-r="${i}" maxlength="32" value="${esc(n)}">`).join('');
-  $('#inn').innerHTML=cfg.input_names.map((n,i)=>`<input data-in="${i}" maxlength="32" value="${esc(n)}">`).join('');
-  $('#cs').innerHTML=cfg.input_names.map((n,i)=>`<div style="display:flex;gap:6px;align-items:center"><span class="muted" style="width:20px;font-weight:800">I${i+1}</span><input data-cs="${i}" type="number" step="any" title="${esc(n)}: per pulse" value="${cfg.counter_scale[i]}"><input data-cu="${i}" maxlength="8" placeholder="unit" value="${esc(cfg.counter_unit[i])}"></div>`).join('');
+  $('#rn').innerHTML=cfg.relay_names.map((n,i)=>`<div class="nm"><span>${esc(board.outputs.labels[i])}</span><input data-r="${i}" maxlength="32" value="${esc(n)}"></div>`).join('');
+  $('#inn').innerHTML=cfg.input_names.map((n,i)=>`<div class="nm"><span>${esc(board.inputs.labels[i])}</span><input data-in="${i}" maxlength="32" value="${esc(n)}"></div>`).join('');
+  $('#cs').innerHTML=cfg.input_names.map((n,i)=>`<div style="display:flex;gap:6px;align-items:center"><span class="muted" style="width:28px;font-weight:800">${esc(board.inputs.labels[i])}</span><input data-cs="${i}" type="number" step="any" title="${esc(n)}: per pulse" value="${cfg.counter_scale[i]}"><input data-cu="${i}" maxlength="8" placeholder="unit" value="${esc(cfg.counter_unit[i])}"></div>`).join('');
   f.counter_save_minutes.value=cfg.counter_save_minutes;f.tz_offset.value=cfg.tz_offset;
-  f.ethernet.checked=cfg.ethernet;f.ble.checked=cfg.ble.enabled;f.watchdog.checked=cfg.watchdog;
-  const m=cfg.modbus;f.mb_tcp.checked=m.tcp;f.mb_port.value=m.port;f.mb_unit.value=m.unit;f.mb_rtu.checked=m.rtu;f.mb_baud.value=m.baud;f.mb_parity.value=m.parity;
+  f.ethernet.checked=!!cfg.ethernet;f.ble.checked=cfg.ble.enabled;f.watchdog.checked=cfg.watchdog;
+  const m=cfg.modbus;f.mb_tcp.checked=m.tcp;f.mb_port.value=m.port;f.mb_unit.value=m.unit;f.mb_rtu.checked=!!m.rtu;f.mb_baud.value=m.baud;f.mb_parity.value=m.parity;
   const q=cfg.mqtt;f.mq_enabled.checked=q.enabled;f.mq_host.value=q.host;f.mq_port.value=q.port;f.mq_user.value=q.user;f.mq_password.value='';f.mq_password.placeholder=q.password?'set':'';f.mq_prefix.value=q.prefix;f.mq_discovery.checked=q.discovery;
   $('#dlg').showModal()};
 $('#dlg').addEventListener('close',async()=>{
@@ -357,36 +373,41 @@ $('#dlg').addEventListener('close',async()=>{
     relay_names:[...document.querySelectorAll('[data-r]')].map(x=>x.value),input_names:[...document.querySelectorAll('[data-in]')].map(x=>x.value)};
   if(f.api_key.value)body.api_key=f.api_key.value;
   body.counter_scale=[...document.querySelectorAll('[data-cs]')].map(x=>+x.value||1);body.counter_unit=[...document.querySelectorAll('[data-cu]')].map(x=>x.value.trim());
-  body.counter_save_minutes=+f.counter_save_minutes.value;body.tz_offset=+f.tz_offset.value;body.ethernet=f.ethernet.checked;body.watchdog=f.watchdog.checked;body.ble={enabled:f.ble.checked};
-  body.modbus={tcp:f.mb_tcp.checked,port:+f.mb_port.value,unit:+f.mb_unit.value,rtu:f.mb_rtu.checked,baud:+f.mb_baud.value,parity:f.mb_parity.value};
+  body.counter_save_minutes=+f.counter_save_minutes.value;body.tz_offset=+f.tz_offset.value;if(board.peripherals.ethernet)body.ethernet=f.ethernet.checked;body.watchdog=f.watchdog.checked;body.ble={enabled:f.ble.checked};
+  body.modbus={tcp:f.mb_tcp.checked,port:+f.mb_port.value,unit:+f.mb_unit.value};if(board.peripherals.rs485)Object.assign(body.modbus,{rtu:f.mb_rtu.checked,baud:+f.mb_baud.value,parity:f.mb_parity.value});
   body.mqtt={enabled:f.mq_enabled.checked,host:f.mq_host.value.trim(),port:+f.mq_port.value,user:f.mq_user.value,prefix:f.mq_prefix.value.trim()||'campo',discovery:f.mq_discovery.checked};
   if(f.mq_password.value)body.mqtt.password=f.mq_password.value;
-  try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm('Some changes take effect after a restart. Restart the Opta now?'))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
+  try{const res=await api('/api/config','PUT',body);if(res.restart_required&&confirm(`Some changes take effect after a restart. Restart the ${board.short} now?`))api('/api/reboot','POST',{}).catch(()=>{});if(body.api_key){try{localStorage.setItem('opta_key',body.api_key)}catch(e){}}toast('Saved');$('#outs').innerHTML='';$('#ins').innerHTML='';status()}catch(e){toast('Failed: '+e.message)}});
 function renderLeds(l){
   const set=(el,lit,pat,cls)=>{el.className='led '+cls+(lit?' lit':'')+(pat==='blink'||pat==='fast'?' '+pat:'')};
+  $('#l-text').textContent=l.text;
+  if(l.panel==='rgb'){ // GIGA: one RGB LED; red/green = network, blue = USER role. Show what it lights now.
+    const n=l.now,c=`rgb(${n.red?255:0},${n.green?211:0},${n.user?255:0})`,on=n.red||n.green||n.user,e=$('#l-rgb');
+    e.className='led'+(on?' lit':'');e.style.setProperty('--c',on?c:'#7d838d');
+    $('#l-sub').textContent=l.user.pattern==='solid'?'Keep holding to open the setup portal.':'';return}
   const r=l.reset;set($('#l-reset'),r.pattern!=='off',r.pattern,r.color==='red'?'r':'g');
   set($('#l-user'),l.user.pattern!=='off',l.user.pattern,'b');
-  const q=l.q,row=$('#l-q'),leds=row.querySelectorAll('.led');row.classList.toggle('chase',q.mode==='startup');
+  const q=l.q;if(!q)return;const row=$('#l-q'),leds=row.querySelectorAll('.led');row.classList.toggle('chase',q.mode==='startup');
   leds.forEach((e,i)=>{const lit=q.mode==='relays'?ioState.outputs[i].state:q.mode==='countdown'?i<q.lit:q.mode==='identify';set(e,lit,q.mode==='identify'?'blink':'solid','g')});
-  $('#l-text').textContent=l.text;
-  $('#l-sub').textContent=q.mode==='relays'?'LEDs 1–4 show the relays.':q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?'Look for the Opta with all LEDs blinking.':'';}
+  $('#l-sub').textContent=q.mode==='relays'?'LEDs 1–4 show the relays.':q.mode==='countdown'?'Keep holding to open the setup portal.':q.mode==='identify'?`Look for the ${board.short} with all LEDs blinking.`:'';}
 $('#ident').onclick=async()=>{try{renderLeds(await api('/api/identify','POST',{seconds:10}));toast('Blinking all LEDs for 10 s')}catch(e){toast('Failed: '+e.message)}};
 const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`;
 function renderServices(v,n){if(!v)return;
   const m=v.modbus,q=v.mqtt,b=v.ble,on=x=>x?'on':'off';
-  $('#mb').innerHTML=kv('TCP',m.tcp?`<code>${esc(location.hostname)}:${m.port}</code> · unit ${m.unit}`:'off')+kv('RS-485 RTU',m.rtu?`${m.baud} baud ${m.parity}81${m.rtu_active?'':' (not active)'}`:'off')+kv('Requests',m.requests)+kv('Map','coils 0–3 relays · inputs 0–7 · IR 0–7 mV, 8–23 counters');
-  $('#mq').innerHTML=q.enabled?kv('Broker',esc(q.broker||'–'))+kv('Status',q.connected?'connected':esc(q.last_error||'connecting…'))+kv('Topics',`<code>${esc(q.base_topic)}/…</code>`)+kv('Messages',q.published):kv('Status','off')+'<p class="muted">Turn it on in Settings › MQTT. Home Assistant finds the Opta automatically.</p>';
-  $('#bt').innerHTML=kv('Bluetooth',b.available?(b.active?`advertising as ${esc(b.name)} · ${b.connections} connected`:esc(b.last_error||'off')):'not available here')+kv('Ethernet',n.ethernet?(n.ethernet.link?n.ethernet.ip:(n.ethernet.enabled?'no cable':'off')):'–')+kv('WiFi',n.mode==='sta'?esc(n.ssid):n.mode)+kv('Watchdog',on(v.watchdog));
+  const mp=m.map,r=a=>a[0]+'–'+a[1];
+  $('#mb').innerHTML=kv('TCP',m.tcp?`<code>${esc(location.hostname)}:${m.port}</code> · unit ${m.unit}`:'off')+('rtu' in m?kv('RS-485 RTU',m.rtu?`${m.baud} baud ${m.parity}81${m.rtu_active?'':' (not active)'}`:'off'):'')+kv('Requests',m.requests)+(mp?kv('Map',`coils ${r(mp.coils)} ${board.outputs.kind==='relay'?'relays':'outputs'} · inputs ${r(mp.discrete_inputs)}, ${board.button} ${mp.button} · IR ${r(mp.voltage_registers)} mV, ${r(mp.counter_registers)} counters, ${r(mp.uptime_registers)} uptime`):'');
+  $('#mq').innerHTML=q.enabled?kv('Broker',esc(q.broker||'–'))+kv('Status',q.connected?'connected':esc(q.last_error||'connecting…'))+kv('Topics',`<code>${esc(q.base_topic)}/…</code>`)+kv('Messages',q.published):kv('Status','off')+`<p class="muted">Turn it on in Settings › MQTT. Home Assistant finds the ${esc(board.short)} automatically.</p>`;
+  $('#bt').innerHTML=kv('Bluetooth',b.available?(b.active?`advertising as ${esc(b.name)} · ${b.connections} connected`:esc(b.last_error||'off')):'not available here')+(n.ethernet?kv('Ethernet',n.ethernet.link?n.ethernet.ip:(n.ethernet.enabled?'no cable':'off')):'')+kv('WiFi',n.mode==='sta'?esc(n.ssid):n.mode)+kv('Watchdog',on(v.watchdog));
   const a=v.automation;$('#clock').textContent=a.clock_set?'Device time '+a.time:'clock not set';
   if(v.expansions){$('#expcard').style.display='';api('/api/expansions').then(e=>{$('#exp').innerHTML=e.items.map(x=>kv(`${x.id}. ${esc(x.name)}`,x.type==='digital'?'inputs '+(x.inputs>>>0).toString(2).padStart(16,'0'):'raw '+(x.raw||[]).join(' '))).join('')}).catch(()=>{})}}
 /* automation */
 let auto=null;const DAYS='MTWTFSS';
-const opt=(n,p,sel)=>[...Array(n)].map((_,i)=>`<option value="${i+1}"${sel==i+1?' selected':''}>${p}${i+1}</option>`).join('');
-function schedRow(s){return `<div class="r" data-k="s"><select data-f="relay">${opt(4,'Q',s.relay)}</select> on <input type="time" data-f="on" value="${s.on}"> off <input type="time" data-f="off" value="${s.off}">
+const opt=(labels,sel)=>labels.map((l,i)=>`<option value="${i+1}"${sel==i+1?' selected':''}>${esc(l)}</option>`).join('');
+function schedRow(s){return `<div class="r" data-k="s"><select data-f="relay">${opt(board.outputs.labels,s.relay)}</select> on <input type="time" data-f="on" value="${s.on}"> off <input type="time" data-f="off" value="${s.off}">
   <span class="days">${[...DAYS].map((d,i)=>`<button type="button" class="${!s.days.length||s.days.includes(i)?'on':''}" data-d="${i}" aria-label="day ${i}">${d}</button>`).join('')}</span><button class="x" type="button" aria-label="Remove">×</button></div>`}
 function ruleRow(r){const modes={follow:'follows',invert:'inverts',toggle:'toggles',pulse:'pulses'};
-  return `<div class="r" data-k="r">When <select data-f="input">${opt(8,'I',r.input)}</select> is on (&gt;<input type="number" step="0.1" data-f="threshold" placeholder="${cfg?cfg.input_threshold:5}" value="${r.threshold??''}"> V), <select data-f="mode">${Object.entries(modes).map(([k,v])=>`<option value="${k}"${r.mode===k?' selected':''}>${v}</option>`).join('')}</select>
-  <select data-f="relay">${opt(4,'Q',r.relay)}</select><span data-p ${r.mode==='pulse'?'':'hidden'}>for <input type="number" min="0.1" step="0.1" data-f="seconds" value="${r.seconds||5}"> s</span><button class="x" type="button" aria-label="Remove">×</button></div>`}
+  return `<div class="r" data-k="r">When <select data-f="input">${opt(board.inputs.labels,r.input)}</select> is on (&gt;<input type="number" step="0.1" data-f="threshold" placeholder="${cfg?cfg.input_threshold:5}" value="${r.threshold??''}"> V), <select data-f="mode">${Object.entries(modes).map(([k,v])=>`<option value="${k}"${r.mode===k?' selected':''}>${v}</option>`).join('')}</select>
+  <select data-f="relay">${opt(board.outputs.labels,r.relay)}</select><span data-p ${r.mode==='pulse'?'':'hidden'}>for <input type="number" min="0.1" step="0.1" data-f="seconds" value="${r.seconds||5}"> s</span><button class="x" type="button" aria-label="Remove">×</button></div>`}
 function renderAuto(){$('#scheds').innerHTML=auto.schedules.map(schedRow).join('')||'<p class="muted">No schedules yet.</p>';$('#rules').innerHTML=auto.rules.map(ruleRow).join('')||'<p class="muted">No rules yet.</p>'}
 async function loadAuto(){try{auto=await api('/api/automation');renderAuto()}catch(e){}}
 function readRows(sel){return [...document.querySelectorAll(sel+' .r')].map(r=>{const o={};r.querySelectorAll('[data-f]').forEach(x=>{if(x.value!=='')o[x.dataset.f]=x.type==='number'||x.tagName==='SELECT'&&x.dataset.f!=='mode'?+x.value:x.value});
@@ -399,7 +420,7 @@ $('#savesched').onclick=async()=>{try{auto.schedules=await api('/api/schedules',
 $('#saverule').onclick=async()=>{try{auto.rules=await api('/api/rules','PUT',readRows('#rules'));renderAuto();toast('Rules saved')}catch(e){toast('Failed: '+e.message)}};
 /* history chart */
 const hsel=$('#hsel');let hist=null;
-function fillSel(ins){hsel.innerHTML=ins.map((x,i)=>`<option value="${i}">I${i+1} · ${esc(x.name)}</option>`).join('')}
+function fillSel(ins){hsel.innerHTML=ins.map((x,i)=>`<option value="${i}">${esc(x.label)} · ${esc(x.name)}</option>`).join('')}
 hsel.onchange=()=>drawChart();
 async function loadHist(){try{hist=await api('/api/history');drawChart()}catch(e){}setTimeout(loadHist,60000)}
 function drawChart(){if(!hist)return;const i=+hsel.value||0,v=hist.voltages[i],n=v.length,W=800,H=190,T=10,B=160;
@@ -412,7 +433,7 @@ function drawChart(){if(!hist)return;const i=+hsel.value||0,v=hist.voltages[i],n
   $('#chart').innerHTML=g+`<polygon points="0,${B} ${pts} ${W},${B}" fill="var(--gold)" opacity=".15"/><polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`+bars;
   const t0=new Date(hist.t[0]*1000),t1=new Date(hist.t[n-1]*1000),f=d=>d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   $('#hinfo').textContent=`${f(t0)} – ${f(t1)} · ${n} samples every ${hist.step>=60?hist.step/60+' min':hist.step+' s'} · min ${Math.min(...v).toFixed(2)} V · max ${Math.max(...v).toFixed(2)} V`}
-poll();status();loadAuto();loadHist();
+loadBoard().then(()=>{poll();status();loadAuto();loadHist()});
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the MicroPython unix port (the emulator the tests run the firmware
-# in) plus mpy-cross, at the same version as the Opta firmware.
+# in) plus mpy-cross, at the same version as the board firmware.
 #
 #   scripts/build-emulator.sh            # version from ./MICROPYTHON_VERSION
 #   scripts/build-emulator.sh v1.29.0

@@ -1,12 +1,13 @@
-# Modbus server: TCP (port 502) and RTU on the Opta's RS-485 port, both
-# exposing the same map (addresses are 0-based):
+# Modbus server: TCP (port 502) and RTU on the RS-485 port (Opta only), both
+# exposing the same map (addresses are 0-based). With N outputs and M inputs
+# (Opta: N=4, M=8; GIGA: N=12, M=12, see boards.modbus_map):
 #
-#   Coils             0-3   relays 1-4 (read/write)
-#   Discrete inputs   0-7   inputs 1-8 (state), 8 = USER button
-#   Input registers   0-7   input voltage in mV
-#                     8-23  pulse counters 1-8, 32 bit (high word first)
-#                     24-25 uptime in seconds, 32 bit
-#   Holding registers 0     relays as a bitmask (bit 0 = relay 1, read/write)
+#   Coils             0..N-1        outputs 1..N (read/write)
+#   Discrete inputs   0..M-1        inputs 1..M (state), M = the button
+#   Input registers   0..M-1        input voltage in mV
+#                     M..3M-1       pulse counters 1..M, 32 bit (high word first)
+#                     3M, 3M+1      uptime in seconds, 32 bit
+#   Holding registers 0             outputs as a bitmask (bit 0 = output 1, read/write)
 import struct
 
 from .compat import asyncio, ticks_ms, ticks_diff
@@ -172,7 +173,7 @@ class ModbusTCP:
 
 
 class ModbusRTU:
-    """RTU server on the RS-485 port (UART3, DE = PB14, /RE = PB13)."""
+    """RTU server on the board's RS-485 port (Opta: UART3, DE = PB14, /RE = PB13)."""
 
     def __init__(self, mbmap, cfg):
         self.map = mbmap
@@ -184,10 +185,14 @@ class ModbusRTU:
 
     def _open(self):
         from machine import UART, Pin
+        from .boards import BOARD
 
-        self.de = Pin("UART3_DE", Pin.OUT, value=0)
-        self.re = Pin("UART3_RE", Pin.OUT, value=0)  # receiver always on
-        self.uart = UART(3, self.baud, bits=8, parity=self.parity, stop=1, timeout=0, rxbuf=512)
+        rs = BOARD.RS485
+        if rs is None:
+            raise OSError("%s has no RS-485 port" % BOARD.MODEL)
+        self.de = Pin(rs["de"], Pin.OUT, value=0)
+        self.re = Pin(rs["re"], Pin.OUT, value=0)  # receiver always on
+        self.uart = UART(rs["uart"], self.baud, bits=8, parity=self.parity, stop=1, timeout=0, rxbuf=512)
         # Silent interval between frames: 3.5 chars (min 1.75 ms above 19200 baud).
         self.gap = max(2, 38500 // self.baud) if self.baud <= 19200 else 2
 
