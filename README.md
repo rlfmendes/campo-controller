@@ -1,10 +1,59 @@
-# Campo Controller — Campo Alegro Land Automation firmware for Arduino Opta WiFi and GIGA R1 WiFi
+# Campo Controller
 
 [![Build](https://github.com/rlfmendes/campo-controller/actions/workflows/build.yml/badge.svg)](https://github.com/rlfmendes/campo-controller/actions/workflows/build.yml)
 [![Latest release](https://img.shields.io/github/v/release/rlfmendes/campo-controller?sort=semver)](https://github.com/rlfmendes/campo-controller/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Campo Controller** is a Campo Alegro Land Automation product: MicroPython firmware that turns an **Arduino Opta WiFi** (AFX00002) PLC, or an **Arduino GIGA R1 WiFi** (ABX00063) board with a relay shield, into a connected field controller. One codebase, one firmware per board.
+**Open-source firmware that turns an Arduino Opta WiFi PLC, or an Arduino GIGA R1 WiFi, into a connected controller for the land: wells and pumps, irrigation, gates, lights, rain gauges and flow meters.** Switch it from your phone, wire it into the systems you already run, and let it keep working when the network doesn't.
+
+Everything runs on the board itself. The dashboard, the setup page, the automation and every protocol are built into the firmware, so there is nothing to host, no cloud and no account to make. Campo Controller is a Campo Alegro Land Automation product, built on MicroPython and MIT licensed.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-opta-dark.png">
+  <img src="docs/images/dashboard-opta.png" alt="Campo Controller dashboard on an Opta named pump-house: status LEDs, four relays named Well pump, Irrigation, Gate and Lights, and eight inputs including a tank float, a rain gauge counting 7.4 mm and a flow meter counting 1240 L">
+</picture>
+
+<sub>The real dashboard, captured from the firmware running in the emulator (`make sim`) with sample names and readings. On a device the IP address and network are your own.</sub>
+
+## What can you do with it
+
+Anything you can switch with a relay and watch with a sensor or a contact. Some examples:
+
+| | Wire it like this | Let it do this |
+|---|---|---|
+| **Wells and pumps** | Pump contactor on a relay, a float switch or pressure switch on an input | Switch the pump from your phone. A rule stops it when the tank is full (*invert*) or runs it while the pressure is low (*follow*), with or without a network. |
+| **Irrigation** | Valves or zone controllers on the outputs (4 relays on the Opta, up to 12 zones on the GIGA) | Water on a timetable by day of the week, e.g. 06:30–07:15 on weekdays, and switch a zone by hand when you need to. |
+| **Gates and doors** | Opener on a relay, a closed-position contact on an input | A *pulse* rule gives the opener a few seconds' push when a button or remote receiver on another input is pressed. Switch it from the dashboard, Home Assistant or a phone over Bluetooth, and see at a glance whether the gate is closed. |
+| **Lighting** | Barn, yard or greenhouse lights on a relay | Turn them on in the evening and off at night on a schedule, or let a motion sensor on an input switch them (*follow* or a timed *pulse*). |
+| **Rain, water and energy metering** | Rain gauge, flow meter or energy meter pulse output on an input | Count pulses (up to about 10 per second) in your own units, 0.2 mm per rain-gauge tip or litres per pulse, and see the last 24 hours on a chart. |
+| **Greenhouses, barns and pump houses** | Fans, heaters, misters on outputs; level, temperature or humidity sensors with a voltage output on inputs | Switch a fan or heater when a sensor crosses its own threshold, and read every value remotely. |
+| **SCADA, PLC and smart-home integration** | Your network | Read inputs and switch outputs from Home Assistant (MQTT discovery), Node-RED, Ignition or UaExpert (OPC UA), any Modbus master, or your own scripts (REST). |
+
+The rules are simple on purpose: an input follows, inverts, toggles or pulses an output, and schedules switch outputs at set times. For anything more involved, let Home Assistant or Node-RED do the thinking and use Campo Controller as their I/O. It is not a safety controller: don't use it for anything where a failure could hurt someone, and wire mains loads through a properly rated contactor.
+
+## Highlights
+
+- **Web dashboard** in a light or dark theme that works on phones: switch outputs, watch input voltages and states live, name everything by what it does in the field.
+- **Setup from a phone**: with no WiFi saved, it opens its own `CampoController-XXXX` network and the setup page pops up. Hold the button for 5 seconds to open it again. Ethernet works too (Opta).
+- **Speaks your systems**: REST API, OPC UA server, Modbus TCP (and RTU over RS-485 on the Opta), MQTT with Home Assistant discovery, and a Bluetooth LE service.
+- **Automation without a network**: schedules by time and day of week, and input → output rules (follow, invert, toggle, timed pulse), running on the board.
+- **Pulse counters and 24 h history** on every input, with scale and unit.
+- **Built to keep going**: hardware watchdog, retries the saved WiFi if it can't join it, settings kept across firmware updates, and Opta expansion modules.
+- **Try it without hardware**: the same firmware runs in an emulator with simulated I/O (`make sim`), and the full test suite runs against it.
+
+## Screenshots
+
+All screenshots are the real web pages served by the firmware, captured in the emulator.
+
+| Schedules, rules and history | Setup page on a phone |
+|---|---|
+| <img src="docs/images/automation-history.png" alt="Automation: a weekday irrigation schedule and an evening lighting schedule, a rule that stops the well pump when the tank is full, and a chart of the tank level over time" width="560"> | <img src="docs/images/portal-phone.png" alt="Setup page on a phone: nearby networks, password field and Connect button" width="240"> |
+
+**Arduino GIGA R1 WiFi** (12 outputs, 12 analog inputs), set up as a greenhouse controller:
+
+<img src="docs/images/dashboard-giga.png" alt="Dashboard on a GIGA R1 WiFi named greenhouse: an RGB status LED, twelve outputs D2 to D13 named Zone 1 to Zone 6, Mister, Fan, Heater, Lights, Pump and Vent, and twelve analog inputs A0 to A11" width="800">
+
+More in the [Getting started guide](docs/getting-started.md): settings, device info and naming inputs and outputs.
 
 ## Supported boards
 
@@ -17,44 +66,22 @@
 | Status LEDs | six front LEDs | one RGB LED |
 | Ethernet, RS-485 (Modbus RTU), expansion modules | yes | no |
 | WiFi, Bluetooth LE, dashboard, REST, OPC UA, Modbus TCP, MQTT, automation | yes | yes |
-| Tested on hardware | partly (see [Notes](#notes)) | **not yet**: builds and runs in the emulator only |
+| Tested on hardware | partly (see [Notes](#notes)) | partly: WiFi, REST, OPC UA, MQTT and Bluetooth; outputs and inputs not yet (see [Notes](#notes)) |
 
 Both boards use the same STM32H747 microcontroller and the same Murata WiFi/Bluetooth module, and MicroPython supports both, so the app is shared. Each board has a profile ([src/app/boards/](src/app/boards)) listing its own outputs, inputs, button, LEDs and peripherals, and everything follows it: the dashboard, REST API, OPC UA, Modbus, MQTT and Bluetooth expose only that board's I/O and hide what it lacks (Ethernet, RS-485 and expansions on the GIGA). `GET /api/board` describes the board. The rest of this README describes the Opta; the [GIGA guide](docs/boards/giga.md) covers what is different there. [boards/README.md](boards/README.md) explains how to add another board.
 
-- **WiFi setup portal**: a captive access point (`CampoController-XXXX`) opens automatically when no WiFi is configured, when the saved network can't be joined, or when the **USER button is held for 5 seconds**. Phones and laptops get the setup page as a sign-in popup.
-- **Web dashboard** (`http://<device-ip>/`) in the Campo Alegro design: toggle the 4 relays and watch the 8 inputs (voltage + digital state) live, in a light or dark theme. Works on phones.
-- **REST API** (JSON) for the same I/O, with an optional API key.
-- **OPC UA server** (`opc.tcp://<device-ip>:4840`) with browse, read, write and subscriptions. Tested with asyncua; written to work with UaExpert, Node-RED, Ignition and similar clients.
-- **Modbus TCP** (port 502) and **Modbus RTU on the RS-485 port**, same register map.
-- **MQTT** with **Home Assistant discovery**: relays appear as switches, inputs as binary sensors plus voltage and counter sensors.
-- **Bluetooth LE** service: read inputs, switch relays and set up WiFi from a phone.
-- **Automation without a network**: time schedules (with day-of-week) and input → output rules (follow, invert, toggle, timed pulse).
-- **Pulse counters** on every input (rain gauges, flow and energy meters up to about 10 pulses/s) with scaling and units, and a **24 h history** chart.
-- **Ethernet** (DHCP) next to WiFi: with a cable plugged in, no WiFi setup is needed.
-- **Hardware watchdog**, and support for **Opta expansion modules** (digital and analog).
-- **Emulator**: the firmware runs unchanged on MicroPython's unix port with simulated I/O, so everything is tested without hardware.
+## Try it without a board
 
-![Campo Controller dashboard](docs/images/dashboard.png)
+```bash
+git clone https://github.com/rlfmendes/campo-controller && cd campo-controller
+make sim               # builds the emulator the first time (a few minutes), then: dashboard at http://localhost:8080, OPC UA at opc.tcp://localhost:4840
+make sim BOARD=giga    # the GIGA R1 WiFi profile instead
+curl localhost:8080/api/io
+```
+
+The dashboard shows a **Simulator** panel with a voltage slider per input and a hold-to-press button. See [Development](#development) for the devcontainer and tests.
 
 **New here?** The [Getting started guide](docs/getting-started.md) walks through flashing, WiFi setup and the dashboard with screenshots. Before you connect it to anything that matters, read [SECURITY.md](SECURITY.md).
-
-## Front LEDs
-
-The six LEDs on the front report the status. The dashboard shows them live under **Front panel**, with an **Identify** button that blinks all six for 10 s so you can find the Opta in a cabinet (`POST /api/identify`, state in `GET /api/leds`).
-
-| LED | Shows | Meaning |
-|-----|-------|---------|
-| Reset (green/red) | green, solid | online: WiFi joined or Ethernet cable connected |
-| | green, blinking | joining WiFi |
-| | red, solid | no network |
-| | red, fast blinking | the app hit an error and restarts in 5 s |
-| USER (blue) | slow blink | setup mode: join the `CampoController-XXXX` WiFi to configure |
-| | solid | USER button held |
-| | short flash | a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth) |
-| 1–4 (green) | relay states | normally |
-| | running light | starting up |
-| | filling 1 → 4 | USER button held; at 4 (5 s) the setup portal opens |
-| | all blinking with the others | Identify |
 
 ## Flashing a prebuilt release
 
@@ -87,6 +114,24 @@ make deploy BOARD=giga   # same for the GIGA R1 WiFi
 ```
 
 If the Opta is already running this firmware, `make flash` switches it to the bootloader over USB. Otherwise double-press its RESET button when asked (the green LED fades in and out). Then join the `CampoController-XXXX` WiFi network from a phone. The setup page opens. Pick your network and enter its password. The device restarts and joins it. With an Ethernet cable plugged in, the dashboard is reachable right away and the WiFi step can be skipped. Open `http://campo-controller.local` (mDNS, if your network supports it) or the IP address shown in your router.
+
+## Front LEDs
+
+The six LEDs on the front report the status. The dashboard shows them live under **Front panel**, with an **Identify** button that blinks all six for 10 s so you can find the Opta in a cabinet (`POST /api/identify`, state in `GET /api/leds`).
+
+| LED | Shows | Meaning |
+|-----|-------|---------|
+| Reset (green/red) | green, solid | online: WiFi joined or Ethernet cable connected |
+| | green, blinking | joining WiFi |
+| | red, solid | no network |
+| | red, fast blinking | the app hit an error and restarts in 5 s |
+| USER (blue) | slow blink | setup mode: join the `CampoController-XXXX` WiFi to configure |
+| | solid | USER button held |
+| | short flash | a command switched an output (web, REST, Modbus, MQTT, OPC UA, Bluetooth) |
+| 1–4 (green) | relay states | normally |
+| | running light | starting up |
+| | filling 1 → 4 | USER button held; at 4 (5 s) the setup portal opens |
+| | all blinking with the others | Identify |
 
 ## Development
 
@@ -280,7 +325,7 @@ scripts/             build-emulator, build-firmware (+ Dockerfile), stage, firmw
 
 ## Notes
 
-- The GIGA R1 WiFi build has not been run on a physical GIGA yet: it compiles in CI and its profile runs in the emulator (`make sim BOARD=giga`, `tests/test_boards.py`).
+- Checked on a physical GIGA R1 WiFi (December 2026): WiFi scan and join, the REST API, OPC UA, MQTT and Bluetooth; the setup network only by hand. The outputs and inputs on real wiring, and a relay shield, are not yet checked. Its profile also runs in the emulator (`make sim BOARD=giga`, `tests/test_boards.py`).
 - Input voltage uses the Opta's divider factor (`V = Vadc / 0.3034`). The ADC tops out around 10.9 V, so 24 V signals show as `>10` and read as ON.
 - Outputs start OFF after every boot.
 - The setup portal retries the saved WiFi every `portal_timeout` seconds (default 600) if nobody is using it, so a router outage at power-up doesn't strand the device.
