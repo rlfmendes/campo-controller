@@ -14,8 +14,8 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: .tools
           key: emulator-${{ runner.os }}-${{ hashFiles('MICROPYTHON_VERSION', 'scripts/build-emulator.sh') }}
@@ -33,14 +33,14 @@ jobs:
     name: firmware (${{ matrix.board }})
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install the ARM toolchain
         run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Build the firmware
         run: scripts/build-firmware.sh ${{ matrix.board }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: campo-controller-firmware-${{ matrix.board }}
           path: firmware/*.dfu
@@ -54,8 +54,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: campo-controller-firmware-*
           merge-multiple: true
