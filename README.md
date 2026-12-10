@@ -308,8 +308,8 @@ Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The code in this repository is under the [MIT License](LICENSE).
 
-The firmware it builds (`.dfu`) also contains [MicroPython](https://github.com/micropython/micropython) (MIT) and the libraries MicroPython compiles in for the Opta and the GIGA, each under its own license: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is attached to every release. One of them matters for anyone distributing or using the firmware:
+The firmware it builds (`.dfu`) also contains [MicroPython](https://github.com/micropython/micropython) (MIT) and the libraries MicroPython compiles in for the Opta and the GIGA, each under its own license: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is attached to every release. All of them permit commercial use and redistribution, provided their notices are kept.
 
-- The **CYW43 WiFi/Bluetooth driver** pinned by MicroPython v1.29.0 (`lib/cyw43-driver`, Copyright (C) 2019-2022 George Robotics Pty Ltd) may be redistributed in source or binary form only **for personal benefit and not for any commercial purpose or monetary gain**. Its upstream moved to the MIT license in September 2026; the restriction goes away once MicroPython pins that version.
+- The **CYW43 WiFi/Bluetooth driver** (Copyright (C) 2019-2026 George Robotics Pty Ltd) is built at v2.0.0, which is under the MIT License. MicroPython v1.29.0 pins an older version whose license is non-commercial only; the build replaces it (see `scripts/build-firmware.sh`).
 
 Arduino, Opta and GIGA are trademarks of Arduino S.r.l.; this project is not affiliated with Arduino.

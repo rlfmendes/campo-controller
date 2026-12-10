@@ -11,6 +11,8 @@
 #     QSPI chip, which corrupts data on some Optas
 #   - the app and its web pages are frozen into the firmware
 #   - OpenAMP (M4 core RPC) removed to make room; Bluetooth stays
+#   - cyw43-driver (WiFi/Bluetooth) v2.0.0, MIT licensed, instead of the
+#     non-commercial version MicroPython pins
 #
 # Uses arm-none-eabi-gcc if installed (devcontainer, CI), otherwise builds
 # inside Docker so nothing is installed on the host.
@@ -60,6 +62,24 @@ if [ ! -f "$MP/.submodules-$UPSTREAM" ]; then
   make -s -C "$MP/ports/stm32" BOARD="$UPSTREAM" submodules >/dev/null
   touch "$MP/.submodules-$UPSTREAM"
 fi
+# WiFi/Bluetooth driver: MicroPython pins cyw43-driver 055d642, whose license
+# forbids commercial use. v2.0.0 is MIT licensed; its SDIO interface changed,
+# so MicroPython's stm32 SDIO glue is patched to match (boards/common/patches).
+CYW43_VERSION=v2.0.0
+CYW43_COMMIT=bed438f119cfba03f75957fceb6a5623ef95e6d9
+CYW43="$MP/lib/cyw43-driver"
+if [ "$(git -C "$CYW43" rev-parse HEAD)" != "$CYW43_COMMIT" ]; then
+  echo ">> using cyw43-driver $CYW43_VERSION (MIT)"
+  git -C "$CYW43" fetch -q --depth 1 origin "$CYW43_COMMIT"
+  git -C "$CYW43" checkout -q "$CYW43_COMMIT"
+fi
+for p in boards/common/patches/micropython-"$VERSION"-*.patch; do
+  [ -f "$p" ] || continue
+  if ! git -C "$MP" apply --reverse --check "$ROOT/$p" 2>/dev/null; then
+    echo ">> patching MicroPython: $(basename "$p")"
+    git -C "$MP" apply "$ROOT/$p"
+  fi
+done
 make -s -C "$MP/mpy-cross" -j"$JOBS" >/dev/null
 
 echo ">> [$NAME] staging app"
