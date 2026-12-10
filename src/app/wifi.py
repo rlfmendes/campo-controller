@@ -12,6 +12,7 @@ except ImportError:
     REAL = False
 
 AP_IP = "192.168.4.1"
+REJOIN_MS = 3000  # re-issue the join when it has stopped for this long
 
 
 def _ip(iface):
@@ -102,9 +103,11 @@ class WiFi:
             self.sta.config(hostname=self.cfg["hostname"])
         except Exception:
             pass
-        self.sta.disconnect()
+        if self.sta.status() != 0:
+            self.sta.disconnect()  # only when there is something to leave
         self.sta.connect(ssid, password)
         t0 = ticks_ms()
+        idle = None  # since when the join has stopped (link down / failed)
         while ticks_diff(ticks_ms(), t0) < timeout_s * 1000:
             if self.sta.isconnected():
                 self.mode = "sta"
@@ -112,6 +115,18 @@ class WiFi:
             st = self.sta.status()
             if st in (-2, -3) or (isinstance(st, int) and st < 0 and st != -1):
                 break  # no AP found / wrong password: give up early
+            # After an unclean restart the access point may reject the first
+            # attempt (link failed or dropped back to down). Ask again after
+            # a short pause instead of waiting out the whole timeout.
+            if st in (0, -1):
+                if idle is None:
+                    idle = ticks_ms()
+                elif ticks_diff(ticks_ms(), idle) > REJOIN_MS:
+                    print("wifi: join stopped (status %s), asking again" % st)
+                    self.sta.connect(ssid, password)
+                    idle = None
+            else:
+                idle = None
             await asyncio.sleep(0.25)
         self.sta.disconnect()
         self.sta.active(False)
