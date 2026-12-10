@@ -442,7 +442,8 @@ def build_server(app):
                 raise HTTPError(400, "%s: %s" % (k, e))
             if v is _SKIP:
                 continue
-            if k in ("modbus", "ble", "ethernet", "watchdog") and cfg[k] != v:
+            # hostname: mDNS (<name>.local), DHCP and Bluetooth pick it up at boot
+            if k in ("hostname", "modbus", "ble", "ethernet", "watchdog") and cfg[k] != v:
                 restart = True
             cfg[k] = v
         config.save(cfg)
