@@ -22,6 +22,9 @@ DEFAULTS = {
     "dns_port": 53,
     # When set, every state-changing REST call needs header X-API-Key.
     "api_key": "",
+    # Web origin allowed to call the REST API from a browser (CORS), e.g.
+    # "https://dash.example", or "*" for any. Empty: same origin only.
+    "cors_origin": "",
     # When set, OPC UA requires this username/password instead of anonymous.
     "opcua_user": "",
     "opcua_password": "",
@@ -62,6 +65,8 @@ DEFAULTS = {
 EDITABLE = (
     "hostname",
     "api_key",
+    "cors_origin",
+    "ap",
     "opcua_user",
     "opcua_password",
     "input_threshold",
@@ -125,6 +130,9 @@ def public(cfg):
         out[k] = cfg[k]
     out["api_key"] = bool(cfg["api_key"])
     out["opcua_password"] = bool(cfg["opcua_password"])
+    ap = dict(cfg["ap"])
+    ap["password"] = bool(ap["password"])
+    out["ap"] = ap
     mq = dict(cfg["mqtt"])
     mq["password"] = bool(mq["password"])
     out["mqtt"] = mq

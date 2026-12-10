@@ -1,0 +1,41 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Security problem? Please don't file it here: use **Security › Report a vulnerability** instead (see SECURITY.md)."
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version
+      description: Dashboard › Device › Firmware and MicroPython, or "emulator"
+      placeholder: 1.2.0 / MicroPython 1.29.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options: [Physical Opta WiFi, Emulator (make sim / make test), Both]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options: [Setup portal / WiFi, Dashboard, REST API, OPC UA, Modbus, MQTT / Home Assistant, Bluetooth, Automation, Counters / history, Ethernet, LEDs, Building / flashing, Other]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Serial log
+      description: "`make repl` with the Opta on USB. Remove passwords and keys."
+      render: text
