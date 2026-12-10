@@ -208,3 +208,12 @@ def test_giga_mqtt(device_factory):
     assert sw["command_topic"] == base + "/output/12/set" and sw["device"]["model"] == "Campo Controller (Arduino GIGA R1 WiFi)"
     broker.send(base + "/output/3/set", "ON")
     assert dev.wait_for(lambda: dev.get("/api/outputs/3")[1]["state"], 3)
+
+
+@pytest.mark.parametrize("env", [{}, GIGA], ids=["opta", "giga"])
+def test_hostname_change_needs_restart(device_factory, env):
+    # <name>.local is registered with mDNS when the network comes up: a new
+    # name takes effect after a restart, on every board, and the API says so
+    dev = device_factory(_env=env)
+    assert dev.put("/api/config", {"hostname": "barn"})[1]["restart_required"] is True
+    assert dev.put("/api/config", {"hostname": "barn"})[1]["restart_required"] is False
