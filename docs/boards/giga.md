@@ -1,6 +1,6 @@
 # Arduino GIGA R1 WiFi
 
-> **Not tested on hardware yet.** The GIGA firmware builds in CI and its board profile runs in the emulator (`make sim BOARD=giga`), but nobody has flashed it onto a physical GIGA. Please [report](../../CONTRIBUTING.md) what works and what doesn't.
+> **Partly tested on hardware.** On a physical GIGA R1 WiFi (December 2026), WiFi scan and join, the REST API, OPC UA, MQTT and Bluetooth work; the setup network was checked by hand. The outputs and inputs on real wiring, and the 4 Relays Shield, are not checked yet. Please [report](../../CONTRIBUTING.md) what works and what doesn't.
 
 The GIGA R1 WiFi has the same STM32H747 microcontroller and the same Murata WiFi/Bluetooth module as the Opta WiFi, and MicroPython supports it (`ARDUINO_GIGA`), so Campo Controller runs on it with the same features: dashboard, REST API, OPC UA, Modbus TCP, MQTT with Home Assistant, Bluetooth LE, automation, counters and history. Its I/O is the GIGA's own: 12 digital outputs and 12 analog inputs on its headers, and every interface shows exactly those.
 
