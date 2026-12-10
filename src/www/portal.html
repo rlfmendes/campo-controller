@@ -102,7 +102,7 @@ async function scan(refresh){
   }catch(e){$('#list').innerHTML='<div class="empty">Scan failed.</div>'}}
 $('#rescan').onclick=()=>scan(true);
 $('#show').onclick=()=>{const p=$('#pw');p.type=p.type==='password'?'text':'password';$('#show').textContent=p.type==='password'?'Show':'Hide'};
-const reasons={connect_failed:'Could not connect to the saved WiFi network. Check the name and password.',button:'Setup mode was started with the USER button.',not_configured:''};
+const reasons={connect_failed:'Could not connect to the saved WiFi network. Check the name and password.',button:'Setup mode was started with the USER button.',factory_reset:'All settings were erased (factory reset). Connect the device to your WiFi again.',not_configured:''};
 fetch('/api/status').then(r=>r.json()).then(s=>{
   $('#dev').textContent=s.network.mode==='portal'?'You are on the setup network '+s.network.ssid+'.':'Currently connected to '+s.network.ssid+'.';
   $('#host').value=s.device.name;

@@ -215,6 +215,7 @@ All bodies are JSON. If `api_key` is set, write calls need `X-API-Key: <key>` (o
 | `PUT /api/rules`             | `[{"input":1,"relay":2,"mode":"follow\|invert\|toggle\|pulse","seconds":5,"threshold":7.5}]` |
 | `GET /api/expansions`        | Opta only (404 elsewhere): detected expansion modules; `PUT /api/expansions/<n>` `{"outputs": 0b1010}` |
 | `GET /api/config` / `PUT /api/config` | names, hostname, threshold, api_key, `cors_origin`, `ap{ssid,password}` (setup network; password 8–63 chars makes it WPA2), opcua_user/password, timeouts, `tz_offset`, `ethernet` (Opta), `watchdog`, `counter_scale`/`counter_unit`/`counter_save_minutes`, `modbus{}`, `mqtt{}`, `ble{}` (`restart_required` in the reply says when a restart is needed) |
+| `POST /api/factory-reset`    | `{"confirm": "factory-reset"}` erases all settings and restarts into the setup portal (needs the API key if one is set) |
 | `GET /api/wifi/scan`         | nearby networks |
 | `POST /api/wifi`             | `{"ssid","password","hostname"?}`: save and join |
 | `POST /api/reboot`           | restart |

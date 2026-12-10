@@ -183,6 +183,38 @@ class App:
         if not await self.connect_sta() and not self.wifi.lan_up():
             self.enter_portal("connect_failed")
 
+    def factory_reset(self):
+        """Wipe every saved setting (WiFi, names, API key, MQTT, schedules,
+        counters...) and restart into the setup portal, as on a new device.
+        The firmware itself stays; only the files it keeps on flash go."""
+        print("factory reset: wiping settings")
+        for path in (config.PATH, config.PATH + ".tmp", self.metrics.path, self.metrics.path + ".tmp", config.PORTAL_FLAG):
+            remove(path)
+        # Open the portal on the next boot even if Ethernet is plugged in.
+        try:
+            with open(config.PORTAL_FLAG, "w") as f:
+                f.write("factory_reset")
+        except OSError:
+            pass  # no flag: a device without WiFi settings opens it anyway
+        if not self.sim:
+            _reset()  # not self.reboot(): that would save the counters again
+            return
+        # Emulator: no real restart, so start over in place.
+        fresh = config.load()
+        self.cfg.clear()
+        self.cfg.update(fresh)
+        remove(config.PORTAL_FLAG)
+        for i in range(len(self.io.relays)):
+            self.set_relay(i, False, "auto")
+        self.metrics.counts = [0] * NUM_INPUTS  # not reset(): that saves them again
+        self.metrics.dirty = False
+        self.auto.reset()
+        self.mqtt.restart()
+        self.leave_portal()
+        self.wifi.ap_ssid = self.wifi.default_ap_ssid
+        self.portal_touched = False
+        self.enter_portal("factory_reset")
+
     def request_portal(self):
         """Long-press: reboot into the setup portal."""
         if self.wifi.mode == "portal":
@@ -258,7 +290,13 @@ class App:
         asyncio.create_task(self.leds.run())  # running light while starting
         forced = ""
         if file_exists(config.PORTAL_FLAG):
-            forced = "button"
+            try:
+                with open(config.PORTAL_FLAG) as f:
+                    forced = f.read().strip()
+            except OSError:
+                pass
+            if forced != "factory_reset":
+                forced = "button"
             remove(config.PORTAL_FLAG)
         elif self.io.button():
             forced = "button"  # held while powering up

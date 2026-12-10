@@ -40,7 +40,7 @@ def free_port(kind=socket.SOCK_STREAM):
 
 
 class Device:
-    def __init__(self, _env=None, **cfg):
+    def __init__(self, _env=None, _files=None, **cfg):
         self.dir = tempfile.mkdtemp(prefix="campo-sim-")
         self.http_port = free_port()
         self.opcua_port = free_port()
@@ -58,6 +58,9 @@ class Device:
         self.config_path = os.path.join(self.dir, "config.json")
         with open(self.config_path, "w") as f:
             json.dump(conf, f)
+        for name, text in (_files or {}).items():  # other files on the device's flash
+            with open(os.path.join(self.dir, name), "w") as f:
+                f.write(text)
         self.log_path = os.path.join(self.dir, "device.log")
         self.log = open(self.log_path, "w")
         env = dict(os.environ, CAMPO_CONFIG=self.config_path, MICROPYPATH=SRC + ":.frozen", CAMPO_HISTORY_STEP="1")
@@ -138,8 +141,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def device_factory():
     devs = []
 
-    def make(_env=None, **cfg):
-        d = Device(_env, **cfg)
+    def make(_env=None, _files=None, **cfg):
+        d = Device(_env, _files, **cfg)
         devs.append(d)
         return d
 
