@@ -25,7 +25,7 @@ def test_browse_tree(device):
             assert names == ["Server", "CampoController"]
             opta = await c.nodes.objects.get_child(["1:CampoController"])
             kids = sorted([(await n.read_browse_name()).Name for n in await opta.get_children()])
-            assert kids == ["Inputs", "Outputs", "Uptime", "UserButton"]
+            assert kids == ["Inputs", "Model", "Outputs", "Uptime", "UserButton"]
             outs = await opta.get_child(["1:Outputs"])
             assert len(await outs.get_children()) == 4
             ns = await c.get_namespace_array()

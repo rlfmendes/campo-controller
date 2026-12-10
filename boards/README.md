@@ -2,7 +2,7 @@
 
 Campo Controller is one firmware (`src/`) that runs on several boards. A board is two small pieces:
 
-1. **A profile**, `src/app/boards/<board>.py`: which pins are outputs 1–4, inputs 1–8, the button and the status LEDs, the input scaling, and which optional hardware the board has (Ethernet, RS-485, expansion modules). It also sets config defaults that differ (e.g. the input threshold). Everything else (REST, OPC UA, Modbus, MQTT, Bluetooth, automation, dashboard) is shared and doesn't know which board it runs on.
+1. **A profile**, `src/app/boards/<board>.py`: the board's outputs and inputs (as many as it has, up to 16 outputs, each a MicroPython pin and a label), whether outputs are relays or logic pins, the input voltage range and scaling, the button, the status LEDs and which optional hardware it has (Ethernet, RS-485, expansion modules), plus config defaults that differ (e.g. the input threshold). Everything else (REST, OPC UA, Modbus, MQTT, Bluetooth, automation, dashboard) is shared and takes counts, labels and features from the profile, so each board shows only its own hardware.
 2. **A firmware build**, `boards/<board>/`:
    - `board.env`: the MicroPython board it is built from (`UPSTREAM`), its display name and flash budget.
    - `manifest.py`: the frozen modules (always `campo_boot.py`, `campo_board.py` and the `app` package, plus any board library).
@@ -16,7 +16,7 @@ Campo Controller is one firmware (`src/`) that runs on several boards. A board i
 
 ## Adding a board
 
-1. Copy `src/app/boards/giga.py` to `<board>.py`, fill in the pins, and add it to `load()` and `NAMES` in [src/app/boards/\_\_init\_\_.py](../src/app/boards/__init__.py).
+1. Copy `src/app/boards/giga.py` to `<board>.py`, fill in the outputs, inputs and peripherals, and add it to `load()` and `NAMES` in [src/app/boards/\_\_init\_\_.py](../src/app/boards/__init__.py).
 2. Copy `boards/giga/` to `boards/<board>/` and set `UPSTREAM`.
 3. Add `<board>` to the `board` matrix in [.github/workflows/build.yml](../.github/workflows/build.yml) and to the release notes there, and to the parametrized test in [tests/test_boards.py](../tests/test_boards.py).
 4. `make test`, `make sim BOARD=<board>`, `make firmware BOARD=<board>`.

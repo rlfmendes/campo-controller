@@ -2,6 +2,8 @@
 from . import config
 from .compat import asyncio
 from .hw import NUM_RELAYS, NUM_INPUTS
+from . import boards
+from .boards import BOARD
 from .http import Server, File, HTTPError, Response, redirect
 
 WWW = "www"  # relative to the firmware root (cwd)
@@ -114,13 +116,13 @@ def build_server(app):
 
     # -- helpers ------------------------------------------------------
     def output(i):
-        return {"id": i + 1, "name": cfg["relay_names"][i], "state": io.get_relay(i)}
+        return {"id": i + 1, "label": BOARD.OUTPUTS[i][1], "name": cfg["relay_names"][i], "state": io.get_relay(i)}
 
     def inp(i, v=None, s=None):
         if v is None:
             v = io.voltage(i)
             s = io.input_state(i, v)
-        return {"id": i + 1, "name": cfg["input_names"][i], "voltage": v, "state": s}
+        return {"id": i + 1, "label": BOARD.INPUTS[i][1], "name": cfg["input_names"][i], "voltage": v, "state": s}
 
     def inputs():
         return [inp(i, v, s) for i, (v, s) in enumerate(io.inputs())]
@@ -224,24 +226,33 @@ def build_server(app):
 
     def services():
         mb = cfg["modbus"]
-        return {
+        modbus = {
+            "tcp": mb["tcp"],
+            "port": mb["port"],
+            "unit": mb["unit"],
+            "clients": app.modbus_tcp.clients if app.modbus_tcp else 0,
+            "requests": app.modbus.requests,
+            "map": boards.modbus_map(BOARD),
+        }
+        if BOARD.RS485:
+            modbus["rtu"] = mb["rtu"]
+            modbus["rtu_active"] = app.modbus_rtu is not None and app.modbus_rtu.uart is not None
+            modbus["baud"] = mb["baud"]
+            modbus["parity"] = mb["parity"]
+        out = {
             "mqtt": app.mqtt.status(),
-            "modbus": {
-                "tcp": mb["tcp"],
-                "port": mb["port"],
-                "unit": mb["unit"],
-                "clients": app.modbus_tcp.clients if app.modbus_tcp else 0,
-                "rtu": mb["rtu"],
-                "rtu_active": app.modbus_rtu is not None and app.modbus_rtu.uart is not None,
-                "baud": mb["baud"],
-                "parity": mb["parity"],
-                "requests": app.modbus.requests,
-            },
+            "modbus": modbus,
             "ble": app.ble.status(),
             "automation": app.auto.status(),
-            "expansions": len(app.expansions.items),
             "watchdog": app.wdt is not None,
         }
+        if BOARD.EXPANSIONS:
+            out["expansions"] = len(app.expansions.items)
+        return out
+
+    @srv.route("GET", "/api/board")
+    def get_board(req):
+        return boards.describe(BOARD)
 
     @srv.route("GET", "/api/services")
     def get_services(req):
@@ -383,12 +394,18 @@ def build_server(app):
     srv.route("PUT", "/api/rules")(put_list("rules", validate_rules))
 
     # -- expansions ---------------------------------------------------
+    def no_expansions():
+        if not BOARD.EXPANSIONS:
+            raise HTTPError(404, "the %s has no expansion port" % BOARD.MODEL)
+
     @srv.route("GET", "/api/expansions")
     def get_expansions(req):
+        no_expansions()
         return {"items": app.expansions.list(), "error": app.expansions.error}
 
     @srv.route("PUT", "/api/expansions/<n>")
     def set_expansion(req):
+        no_expansions()
         require_key(req)
         k = _index(req.params["n"], len(app.expansions.items) or 1)
         if k >= len(app.expansions.items):
@@ -468,6 +485,8 @@ def build_server(app):
         if k in ("modbus", "mqtt", "ble"):
             if not isinstance(v, dict):
                 raise HTTPError(400, "%s must be an object" % k)
+            if k == "modbus" and v.get("rtu") and not BOARD.RS485:
+                raise HTTPError(400, "the %s has no RS-485 port for Modbus RTU" % BOARD.MODEL)
             cur = dict(cfg[k])
             for kk, vv in v.items():
                 if kk not in cur:

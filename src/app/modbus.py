@@ -1,12 +1,13 @@
-# Modbus server: TCP (port 502) and RTU on the RS-485 port (Opta), both
-# exposing the same map (addresses are 0-based):
+# Modbus server: TCP (port 502) and RTU on the RS-485 port (Opta only), both
+# exposing the same map (addresses are 0-based). With N outputs and M inputs
+# (Opta: N=4, M=8; GIGA: N=12, M=12, see boards.modbus_map):
 #
-#   Coils             0-3   relays 1-4 (read/write)
-#   Discrete inputs   0-7   inputs 1-8 (state), 8 = USER button
-#   Input registers   0-7   input voltage in mV
-#                     8-23  pulse counters 1-8, 32 bit (high word first)
-#                     24-25 uptime in seconds, 32 bit
-#   Holding registers 0     relays as a bitmask (bit 0 = relay 1, read/write)
+#   Coils             0..N-1        outputs 1..N (read/write)
+#   Discrete inputs   0..M-1        inputs 1..M (state), M = the button
+#   Input registers   0..M-1        input voltage in mV
+#                     M..3M-1       pulse counters 1..M, 32 bit (high word first)
+#                     3M, 3M+1      uptime in seconds, 32 bit
+#   Holding registers 0             outputs as a bitmask (bit 0 = output 1, read/write)
 import struct
 
 from .compat import asyncio, ticks_ms, ticks_diff

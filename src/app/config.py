@@ -30,8 +30,11 @@ DEFAULTS = {
     "opcua_user": "",
     "opcua_password": "",
     "input_threshold": 5.0,  # volts above which an input reads as ON
-    "relay_names": ["Relay 1", "Relay 2", "Relay 3", "Relay 4"],
-    "input_names": ["Input %d" % i for i in range(1, 9)],
+    # One name per output / input of this board (app/boards/<board>.py).
+    # The pin label (Q1, D2, A0...) is shown next to the name anyway.
+    "relay_names": [("Relay %d" if BOARD.OUTPUT_KIND == "relay" else "Output %d") % (i + 1)
+                    for i in range(len(BOARD.OUTPUTS))],
+    "input_names": ["Input %d" % (i + 1) for i in range(len(BOARD.INPUTS))],
     # Reset the board if the app stops responding (hardware watchdog).
     "watchdog": True,
     # Wired Ethernet: DHCP when a cable is plugged in. With a link the
@@ -42,8 +45,8 @@ DEFAULTS = {
     # Pulse counters on the inputs: saved to flash every N minutes
     # (the internal flash wears out; keep this coarse). 0 = never.
     "counter_save_minutes": 360,
-    "counter_scale": [1.0] * 8,  # units per pulse (e.g. 0.2 mm per rain-gauge tip)
-    "counter_unit": [""] * 8,
+    "counter_scale": [1.0] * len(BOARD.INPUTS),  # units per pulse (e.g. 0.2 mm per rain-gauge tip)
+    "counter_unit": [""] * len(BOARD.INPUTS),
     "modbus": {"tcp": True, "port": 502, "rtu": False, "baud": 19200, "parity": "E", "unit": 1},
     "mqtt": {
         "enabled": False,
@@ -63,6 +66,12 @@ DEFAULTS = {
 }
 
 DEFAULTS.update(BOARD.DEFAULTS)  # per-board defaults (e.g. 3.3 V inputs on the GIGA)
+if not BOARD.ETHERNET:
+    del DEFAULTS["ethernet"]
+
+# Lists with one entry per output / input: fixed length on every board.
+PER_OUTPUT = ("relay_names",)
+PER_INPUT = ("input_names", "counter_scale", "counter_unit")
 
 # Keys the REST API may change via PUT /api/config.
 EDITABLE = (
@@ -78,7 +87,7 @@ EDITABLE = (
     "portal_timeout",
     "connect_timeout",
     "watchdog",
-    "ethernet",
+    "ethernet",  # removed below on boards without Ethernet
     "tz_offset",
     "counter_save_minutes",
     "counter_scale",
@@ -89,6 +98,24 @@ EDITABLE = (
     "schedules",
     "rules",
 )
+
+
+if not BOARD.ETHERNET:
+    EDITABLE = tuple(k for k in EDITABLE if k != "ethernet")
+
+
+def _fit(cfg):
+    """A config.json from another board (or older firmware) may have lists
+    of another length: cut or pad them to this board's I/O."""
+    for keys, n in ((PER_OUTPUT, len(BOARD.OUTPUTS)), (PER_INPUT, len(BOARD.INPUTS))):
+        for k in keys:
+            v = cfg[k] if isinstance(cfg[k], list) else []
+            cfg[k] = v[:n] + DEFAULTS[k][len(v):n]
+    if not BOARD.RS485:
+        cfg["modbus"]["rtu"] = False
+    if not BOARD.ETHERNET:
+        cfg.pop("ethernet", None)
+    return cfg
 
 
 def _merge(base, over):
@@ -112,7 +139,7 @@ def load():
                 data = json.load(f)
         except Exception as e:
             print("config: unreadable, using defaults:", e)
-    return _merge(DEFAULTS, data)
+    return _fit(_merge(DEFAULTS, data))
 
 
 def save(cfg):

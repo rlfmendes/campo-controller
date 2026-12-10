@@ -46,7 +46,7 @@ class WiFi:
     # ---- ethernet ---------------------------------------------------
     async def start_lan(self, wait_s=6):
         """Bring up Ethernet with DHCP; True if it got an address."""
-        if not self.cfg["ethernet"] or not BOARD.ETHERNET:
+        if not BOARD.ETHERNET or not self.cfg["ethernet"]:
             return False
         if self.sim:
             return self.sim_lan
@@ -68,7 +68,7 @@ class WiFi:
 
     def lan_up(self):
         if self.sim:
-            return self.sim_lan and self.cfg["ethernet"]
+            return BOARD.ETHERNET and self.sim_lan and self.cfg["ethernet"]
         if self.lan is None:
             return False
         try:
@@ -186,8 +186,9 @@ class WiFi:
             "ssid": self.cfg["wifi"]["ssid"] if self.mode != "portal" else self.ap_ssid,
             "rssi": None,
             "last_error": self.last_error,
-            "ethernet": {"enabled": self.cfg["ethernet"], "link": self.lan_up(), "ip": self.lan_ip()},
         }
+        if BOARD.ETHERNET:  # boards without a port don't report one
+            st["ethernet"] = {"enabled": self.cfg["ethernet"], "link": self.lan_up(), "ip": self.lan_ip()}
         if self.mode == "sta":
             if self.sim:
                 st["rssi"] = -48

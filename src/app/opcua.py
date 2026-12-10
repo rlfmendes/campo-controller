@@ -8,15 +8,17 @@
 #
 # Address space (namespace 1, "urn:campoalegro:campo-controller"):
 #   Objects/CampoController/Outputs/Relay1..4          Boolean  read/write
-#   Objects/CampoController/Inputs/Input1..8           Boolean  read
+#     (Output1..12 on the GIGA: one node per output of the board)
+#   Objects/CampoController/Inputs/Input1..8           Boolean  read (1..12 on the GIGA)
 #   Objects/CampoController/Inputs/Input1..8_Voltage   Float    read (volts)
 #   Objects/CampoController/UserButton                 Boolean  read
 #   Objects/CampoController/Uptime                     UInt32   read (seconds)
+#   Objects/CampoController/Model                      String   read (board model)
 import struct
 
 from .compat import asyncio, ticks_ms, ticks_diff, unix_time
 from .hw import NUM_RELAYS, NUM_INPUTS
-from .boards import BOARD
+from .boards import BOARD, output_word
 
 NS_URI = "urn:campoalegro:campo-controller"
 POLICY_NONE = "http://opcfoundation.org/UA/SecurityPolicy#None"
@@ -549,6 +551,8 @@ def build_space(app):
     obj((1, "Outputs"), "Outputs", (1, "CampoController"), ref=HAS_COMPONENT, ns=1)
     obj((1, "Inputs"), "Inputs", (1, "CampoController"), ref=HAS_COMPONENT, ns=1)
 
+    word = output_word(BOARD)
+    word = word[0].upper() + word[1:]  # Relay1.. on the Opta, Output1.. on the GIGA
     for i in range(NUM_RELAYS):
 
         def g(i=i):
@@ -557,18 +561,22 @@ def build_space(app):
         def s(v, i=i):
             io.set_relay(i, v)
 
-        var((1, "Relay%d" % (i + 1)), "Relay%d" % (i + 1), (1, "Outputs"), V_BOOL, g, s,
-            display=cfg["relay_names"][i], desc="Relay output %d" % (i + 1))
+        label = BOARD.OUTPUTS[i][1]
+        var((1, "%s%d" % (word, i + 1)), "%s%d" % (word, i + 1), (1, "Outputs"), V_BOOL, g, s,
+            display=cfg["relay_names"][i],
+            desc=("Relay output %s" if BOARD.OUTPUT_KIND == "relay" else "Digital output pin %s") % label)
 
     for i in range(NUM_INPUTS):
+        label = BOARD.INPUTS[i][1]
         var((1, "Input%d" % (i + 1)), "Input%d" % (i + 1), (1, "Inputs"), V_BOOL,
             lambda i=i: io.input_state(i), display=cfg["input_names"][i],
-            desc="Digital state of input I%d" % (i + 1))
+            desc="Digital state of input %s" % label)
         var((1, "Input%d_Voltage" % (i + 1)), "Input%d_Voltage" % (i + 1), (1, "Inputs"), V_FLOAT,
             lambda i=i: io.voltage(i), display=cfg["input_names"][i] + " (V)",
-            desc="Voltage on input I%d" % (i + 1))
+            desc="Voltage on input %s (%s)" % (label, BOARD.INPUT_KIND))
 
-    var((1, "UserButton"), "UserButton", (1, "CampoController"), V_BOOL, io.button, desc="USER button pressed")
+    var((1, "UserButton"), "UserButton", (1, "CampoController"), V_BOOL, io.button, desc="%s button pressed" % BOARD.BUTTON_NAME)
+    var((1, "Model"), "Model", (1, "CampoController"), V_STRING, lambda: BOARD.MODEL, desc="Board this runs on")
     var((1, "Uptime"), "Uptime", (1, "CampoController"), V_UINT32, app.uptime, desc="Seconds since boot")
     return sp
 

@@ -8,7 +8,7 @@ The reference board for Campo Controller. Everything in the [README](../../READM
 
 | Campo Controller | Opta |
 |---|---|
-| Outputs 1–4 | relays 1–4 (10 A) |
+| Outputs 1–4 | relays Q1–Q4 (10 A); OPC UA `Relay1..4`, MQTT `<base>/relay/<n>` |
 | Inputs 1–8 | I1–I8: 0–10 V analog, 24 V signals read as ON (default threshold 5 V) |
 | Button | USER (hold 5 s for the setup portal, or hold it while powering up) |
 | Status LEDs | reset LED (red/green), USER LED (blue), LEDs 1–4 above the relays |
