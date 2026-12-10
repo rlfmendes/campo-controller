@@ -23,7 +23,28 @@ SAMPLE_MS = 50  # input sampling period (pulse counting up to ~10 Hz)
 WDT_MS = 16000
 
 
+def _leave_wifi():
+    """Disconnect from the access point before a planned restart.
+
+    After a hard reset the board rejoins with the same MAC while the access
+    point still holds the old association; many routers then reject the
+    first join (status -1 after the full timeout). Leaving cleanly first
+    avoids that.
+    """
+    try:
+        import network
+        import time
+
+        sta = network.WLAN(network.STA_IF)
+        if sta.active() and sta.status() != 0:
+            sta.disconnect()
+            time.sleep_ms(1000)  # let the deauthentication go out
+    except Exception:
+        pass
+
+
 def _reset():
+    _leave_wifi()
     try:
         import machine
 
