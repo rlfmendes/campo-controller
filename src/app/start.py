@@ -34,4 +34,10 @@ def main():
                 time.sleep(0.2)
         except Exception:
             time.sleep(5)
+        try:
+            from app.core import _leave_wifi
+
+            _leave_wifi()
+        except Exception:
+            pass
         reset()

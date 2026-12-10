@@ -7,7 +7,7 @@ Versions are those pinned by MicroPython **v1.29.0** (see [`MICROPYTHON_VERSION`
 | Component | Used for | License | Source (commit) |
 |-----------|----------|---------|-----------------|
 | [MicroPython](https://github.com/micropython/micropython) | runtime, `ports/stm32` | MIT | tag `v1.29.0` |
-| [cyw43-driver](https://github.com/georgerobotics/cyw43-driver) | WiFi and Bluetooth radio, including the radio's firmware | MIT (see below) | `v2.0.0` (`bed438f`) |
+| [cyw43-driver](https://github.com/georgerobotics/cyw43-driver) | WiFi and Bluetooth radio, including the radio's firmware | MIT (see below) | v2.0.0 + fixes (`fa9627e`) |
 | [lwIP](https://savannah.nongnu.org/projects/lwip/) | TCP/IP stack | BSD-3-Clause | `77dcd25` |
 | [Apache Mynewt NimBLE](https://github.com/apache/mynewt-nimble) | Bluetooth LE host | Apache-2.0 | `4284956` |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | TLS / crypto (`ssl`, `hashlib`) | Apache-2.0 | `0bebf8b` |

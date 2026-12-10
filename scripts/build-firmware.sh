@@ -72,8 +72,8 @@ fi
 # WiFi/Bluetooth driver: MicroPython pins cyw43-driver 055d642, whose license
 # forbids commercial use. v2.0.0 is MIT licensed; its SDIO interface changed,
 # so MicroPython's stm32 SDIO glue is patched to match (boards/common/patches).
-CYW43_VERSION=v2.0.0
-CYW43_COMMIT=bed438f119cfba03f75957fceb6a5623ef95e6d9
+CYW43_VERSION="v2.0.0+fa9627e"
+CYW43_COMMIT=fa9627e6076c61b58632289a36fcab4811f32c3a  # v2.0.0 + fixes, incl. rejoin after an AP-initiated disassociation
 CYW43="$MP/lib/cyw43-driver"
 if [ "$(git -C "$CYW43" rev-parse HEAD)" != "$CYW43_COMMIT" ]; then
   echo ">> using cyw43-driver $CYW43_VERSION (MIT)"

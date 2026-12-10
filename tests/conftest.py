@@ -41,6 +41,19 @@ def free_port(kind=socket.SOCK_STREAM):
 
 class Device:
     def __init__(self, _env=None, _files=None, **cfg):
+        # free_port() releases the port before the device binds it, so
+        # another socket (e.g. a test's outgoing connection) can take it in
+        # between. Start again on fresh ports when that happens.
+        for attempt in range(3):
+            try:
+                self._start(_env, _files, cfg)
+                return
+            except RuntimeError as e:
+                if "EADDRINUSE" not in str(e) or attempt == 2:
+                    raise
+                self.log.close()
+
+    def _start(self, _env, _files, cfg):
         self.dir = tempfile.mkdtemp(prefix="campo-sim-")
         self.http_port = free_port()
         self.opcua_port = free_port()
