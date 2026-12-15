@@ -12,6 +12,12 @@
 		"--device=/run/udev"
 	],
 
+	// Container-only venv: the host (e.g. macOS) keeps its own .venv in the
+	// same folder, and the two can't share one (different OS / python paths).
+	"containerEnv": {
+		"VENV": ".venv-container"
+	},
+
 	// Installs dfu-util, the Python test tools, and builds the
 	// MicroPython unix-port emulator at the version in MICROPYTHON_VERSION.
 	"postCreateCommand": "bash .devcontainer/setup.sh",
@@ -26,7 +32,7 @@
 				"ms-python.python"
 			],
 			"settings": {
-				"python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+				"python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv-container/bin/python",
 				"python.testing.pytestEnabled": true,
 				"python.testing.pytestArgs": ["tests"]
 			}
