@@ -1,4 +1,7 @@
-VENV      := .venv
+# Venv dir. The devcontainer sets VENV=.venv-container so it never touches a
+# host-made .venv in the same (bind-mounted) folder.
+VENV      ?= .venv
+export VENV
 PY        := $(VENV)/bin/python
 PLATFORM  := $(shell uname -s)-$(shell uname -m)
 TOOLS     := .tools/$(PLATFORM)
@@ -38,7 +41,11 @@ help:
 	@echo "make firmware-version   MicroPython version running on the board"
 	@echo "make flash-test         ERASE the board's filesystem (incl. settings) and test its storage"
 
+# A venv made on another OS (e.g. macOS .venv seen from the devcontainer) has
+# a dangling python symlink: make treats it as missing, and `python3 -m venv`
+# can't overwrite it, so start from scratch.
 $(PY):
+	rm -rf $(VENV)
 	python3 -m venv $(VENV)
 	$(PY) -m pip install -q --upgrade pip
 	$(PY) -m pip install -q -r requirements-dev.txt

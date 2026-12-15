@@ -24,7 +24,7 @@ flash() {
   command -v dfu-util >/dev/null || die "dfu-util missing (apt install dfu-util / brew install dfu-util)"
   # A running MicroPython board can be sent to the bootloader over USB.
   local mpr="mpremote"
-  [ -x "$(dirname "$0")/../.venv/bin/mpremote" ] && mpr="$(dirname "$0")/../.venv/bin/mpremote"
+  [ -x "$(dirname "$0")/../${VENV:-.venv}/bin/mpremote" ] && mpr="$(dirname "$0")/../${VENV:-.venv}/bin/mpremote"
   if command -v "$mpr" >/dev/null && ! dfu-util -l 2>/dev/null | grep -q '\[2341:'; then
     "$mpr" connect auto exec "import machine; machine.bootloader()" >/dev/null 2>&1 &
     sleep 3
